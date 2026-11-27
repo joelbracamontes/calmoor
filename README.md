@@ -18,9 +18,6 @@ temperature, and pressure.
 and `calmoor/yamls/` the mooring .mooring.yaml configs (see `calmoor/paths.py`).
 Either copy them in directly, or link to avoid duplicating them:
 
-```
-# Windows: mklink /J data <path>      or symlink equivalents on macOS/Linux: ln -s <path> data
-```
 
 ## Install
 
