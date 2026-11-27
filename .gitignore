@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+
+# local input-data junctions (see calmoor/paths.py) - never tracked. Generated
+# outputs live in a sibling calmoor-work/ directory, outside this repo entirely.
+/data
+/yamls

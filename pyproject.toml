@@ -1,0 +1,26 @@
+[build-system]
+build-backend = "setuptools.build_meta"
+requires = [
+  "setuptools>=42",
+  "wheel",
+]
+
+[project]
+name = "calmoor"
+version = "0.1.0"
+description = "Mooring-instrument calibration correction tool"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = [
+  "numpy",
+  "pandas",
+  "matplotlib",
+  "pyyaml",
+]
+
+[project.scripts]
+calmoor = "calmoor.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["calmoor", "calmoor.*"]
