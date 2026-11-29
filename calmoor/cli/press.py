@@ -30,8 +30,8 @@ Examples:
     parser.add_argument("mooring", help="path to the mooring's .mooring.yaml")
     parser.add_argument("--group", choices=_GROUPS + ("all",), default="all",
                          help="instrument group to process (default: all)")
-    parser.add_argument("--pre", default="2026_1", help="year folder for the pre-dip (default: 2026_1)")
-    parser.add_argument("--post", default="2026_2", help="year folder for the post-dip (default: 2026_2)")
+    parser.add_argument("--pre", default=None, help="year folder for the pre-dip (give --pre and/or --post)")
+    parser.add_argument("--post", default=None, help="year folder for the post-dip (give --pre and/or --post)")
     parser.add_argument("--sensor", default=None, help="CTD sensor to use (default: group's own default)")
     parser.add_argument("--exclude", default=None,
                          help="comma-separated serials to drop (default: group's own known-bad list)")

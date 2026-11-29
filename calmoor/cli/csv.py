@@ -30,8 +30,8 @@ Examples:
                          help="path to one mooring's .mooring.yaml (omit if using --all)")
     parser.add_argument("--all", action="store_true",
                          help="process every *.mooring.yaml found in calmoor/yamls/ and write combined CSVs")
-    parser.add_argument("--pre", default="2026_1", help="year folder for the pre-dip (default: 2026_1)")
-    parser.add_argument("--post", default="2026_2", help="year folder for the post-dip (default: 2026_2)")
+    parser.add_argument("--pre", default=None, help="year folder for the pre-dip (give --pre and/or --post)")
+    parser.add_argument("--post", default=None, help="year folder for the post-dip (give --pre and/or --post)")
     parser.add_argument("--out-dir", default=None, help="directory to save CSVs into")
     return parser
 

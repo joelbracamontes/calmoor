@@ -301,7 +301,7 @@ def _suptitle_text(mooring_yaml_path, min_press, max_press):
             f"for stops missing inst. pressure sensor")
 
 
-def collect_records(mooring_yaml_path, pre="2026_1", post="2026_2",
+def collect_records(mooring_yaml_path, pre=None, post=None,
                      exclude_serials=KNOWN_BAD_SERIALS, min_press=None, max_press=None):
     """Tidy rows for every serial on this mooring, for CSV export. Draws into a throwaway
     figure (discarded) using the same panel function as plot_grid()/plot_individual(), so
@@ -309,7 +309,7 @@ def collect_records(mooring_yaml_path, pre="2026_1", post="2026_2",
 
     INPUT:
       mooring_yaml_path  =  path to the mooring's .mooring.yaml       [ str or Path ]
-      pre                =  year folder for the pre-dip, e.g. "2026_1"
+      pre                =  year folder for the pre-dip, e.g. "2024_1"
                              or None to skip it                        [ str or None ]
       post               =  year folder for the post-dip, or None       [ str or None ]
       exclude_serials     =  serials to drop before fitting                [ set/list of str ]
@@ -336,7 +336,7 @@ def collect_records(mooring_yaml_path, pre="2026_1", post="2026_2",
     return records
 
 
-def plot_grid(mooring_yaml_path, pre="2026_1", post="2026_2", exclude_serials=KNOWN_BAD_SERIALS,
+def plot_grid(mooring_yaml_path, pre=None, post=None, exclude_serials=KNOWN_BAD_SERIALS,
               min_press=None, max_press=None, show=True):
     """Grid-of-panels figure, one panel per serial.
 
@@ -378,7 +378,7 @@ def plot_grid(mooring_yaml_path, pre="2026_1", post="2026_2", exclude_serials=KN
     return fig
 
 
-def plot_individual(mooring_yaml_path, out_dir, pre="2026_1", post="2026_2",
+def plot_individual(mooring_yaml_path, out_dir, pre=None, post=None,
                      exclude_serials=KNOWN_BAD_SERIALS, min_press=None, max_press=None,
                      show=False):
     """One standalone figure per serial, saved to out_dir.
@@ -427,5 +427,6 @@ def plot_individual(mooring_yaml_path, out_dir, pre="2026_1", post="2026_2",
 if __name__ == "__main__":
     mooring_yaml_path = YAMLS_DIR / "dsG1_1_2026.mooring.yaml"
     out_dir = OUTPUTS_DIR / "cond"
-    saved_paths = plot_individual(mooring_yaml_path, out_dir=out_dir, min_press=250, show=False)
+    saved_paths = plot_individual(mooring_yaml_path, out_dir=out_dir, pre="2026_1", post="2026_2",
+                                   min_press=250, show=False)
     print(f"saved {len(saved_paths)} individual figures under {out_dir}")

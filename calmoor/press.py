@@ -108,7 +108,7 @@ def _load_press_data(group_key, mooring_yaml_path, pre, post, sensor, exclude_se
     return df
 
 
-def collect_records(group_key, mooring_yaml_path, pre="2026_1", post="2026_2", sensor=None,
+def collect_records(group_key, mooring_yaml_path, pre=None, post=None, sensor=None,
                      exclude_serials=None, fit_min_press=800.0):
     """Tidy rows for every serial in this group on this mooring, for CSV export. Draws into a
     throwaway figure (discarded) using the same panel function as plot_grid()/plot_individual(),
@@ -155,7 +155,7 @@ def _suptitle_text(cfg, mooring_yaml_path, fit_min_press):
             f"ref. line at \u00b1{cfg['ref_line_dbar']:.0f} dbar (user-chosen, not accuracy)")
 
 
-def plot_grid(group_key, mooring_yaml_path, pre="2026_1", post="2026_2", sensor=None,
+def plot_grid(group_key, mooring_yaml_path, pre=None, post=None, sensor=None,
               exclude_serials=None, fit_min_press=800.0, show=True):
     """Grid-of-panels figure, one panel per serial.
 
@@ -190,9 +190,8 @@ def plot_grid(group_key, mooring_yaml_path, pre="2026_1", post="2026_2", sensor=
     axes = np.atleast_1d(axes).flatten()
 
     for ax, serial in zip(axes, serials):
-        # Serial 9920 is an older instrument generation lacking the fleet's zero-correction,
-        # flagged here rather than excluded or treated as a different model.
-        suffix = "  [known 9920 generation difference]" if str(serial).strip() == "9920" else ""
+        note = cfg.get("known_annotations", {}).get(str(serial).strip())
+        suffix = f"  [{note}]" if note else ""
         _plot_one_press_panel(ax, df[df["serial"] == serial], serial, fit_min_press, suffix,
                               ref_line_dbar=cfg["ref_line_dbar"])
     for ax in axes[n:]:
@@ -207,7 +206,7 @@ def plot_grid(group_key, mooring_yaml_path, pre="2026_1", post="2026_2", sensor=
     return fig
 
 
-def plot_individual(group_key, mooring_yaml_path, out_dir, pre="2026_1", post="2026_2",
+def plot_individual(group_key, mooring_yaml_path, out_dir, pre=None, post=None,
                      sensor=None, exclude_serials=None, fit_min_press=800.0, show=False):
     """One standalone figure per serial, saved to out_dir.
 
@@ -240,7 +239,8 @@ def plot_individual(group_key, mooring_yaml_path, out_dir, pre="2026_1", post="2
     suptitle = _suptitle_text(cfg, mooring_yaml_path, fit_min_press)
     saved = []
     for serial in df["serial"].unique():
-        suffix = "  [known 9920 generation difference]" if str(serial).strip() == "9920" else ""
+        note = cfg.get("known_annotations", {}).get(str(serial).strip())
+        suffix = f"  [{note}]" if note else ""
         fig, ax = plt.subplots(figsize=(7, 5))
         _plot_one_press_panel(ax, df[df["serial"] == serial], serial, fit_min_press, suffix,
                               ref_line_dbar=cfg["ref_line_dbar"])
@@ -262,5 +262,6 @@ if __name__ == "__main__":
     out_root = OUTPUTS_DIR / "press"
     for group_key in ("microcat", "aquadopp"):
         mooring_yaml_path = _DEMO_MOORINGS[group_key]
-        saved_paths = plot_individual(group_key, mooring_yaml_path, out_root, show=False)
+        saved_paths = plot_individual(group_key, mooring_yaml_path, out_root,
+                                       pre="2026_1", post="2026_2", show=False)
         print(f"saved {len(saved_paths)} {group_key} individual figures under {out_root}")

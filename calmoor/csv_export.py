@@ -149,13 +149,13 @@ if __name__ == "__main__":
     out_dir = OUTPUTS_DIR / "csv"
 
     mooring_yaml_path = YAMLS_DIR / "dsG1_1_2026.mooring.yaml"
-    dfs = build_mooring_csvs(mooring_yaml_path, out_dir)
+    dfs = build_mooring_csvs(mooring_yaml_path, out_dir, pre="2026_1", post="2026_2")
     for channel, df in dfs.items():
         print(f"{channel}: {len(df)} rows -> {out_dir / (channel + '_dsG1_1_2026.csv')}")
         print(df.columns.tolist())
 
     all_moorings = sorted(YAMLS_DIR.glob("*.mooring.yaml"))
     print(f"\nfound {len(all_moorings)} mooring yamls, building combined CSVs...")
-    combined = build_combined_csvs(all_moorings, out_dir)
+    combined = build_combined_csvs(all_moorings, out_dir, pre="2026_1", post="2026_2")
     for channel, df in combined.items():
         print(f"{channel}_all: {len(df)} rows -> {out_dir / (channel + '_all.csv')}")

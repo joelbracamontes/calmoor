@@ -95,7 +95,7 @@ def _load_temp_data(group_key, mooring_yaml_path, pre, post, sensor):
     )
 
 
-def collect_records(group_key, mooring_yaml_path, pre="2026_1", post="2026_2", sensor="s01",
+def collect_records(group_key, mooring_yaml_path, pre=None, post=None, sensor="s01",
                      fit_min_press=800.0):
     """Tidy rows for every serial in this group on this mooring, for CSV export. Draws into a
     throwaway figure (discarded) using the same panel function as plot_grid()/plot_individual(),
@@ -139,7 +139,7 @@ def _suptitle_text(cfg, acc_entry, mooring_yaml_path, fit_min_press):
             f"acc_ctd={ACC_CTD_TEMP:.3f} degC; fit on bl_press>{fit_min_press:.0f} dbar")
 
 
-def plot_grid(group_key, mooring_yaml_path, pre="2026_1", post="2026_2", sensor="s01",
+def plot_grid(group_key, mooring_yaml_path, pre=None, post=None, sensor="s01",
               fit_min_press=800.0, show=True):
     """Grid-of-panels figure, one panel per serial.
 
@@ -182,7 +182,7 @@ def plot_grid(group_key, mooring_yaml_path, pre="2026_1", post="2026_2", sensor=
     return fig
 
 
-def plot_individual(group_key, mooring_yaml_path, out_dir, pre="2026_1", post="2026_2",
+def plot_individual(group_key, mooring_yaml_path, out_dir, pre=None, post=None,
                      sensor="s01", fit_min_press=800.0, show=False):
     """One standalone figure per serial, saved to out_dir.
 
@@ -229,5 +229,6 @@ def plot_individual(group_key, mooring_yaml_path, out_dir, pre="2026_1", post="2
 if __name__ == "__main__":
     out_root = OUTPUTS_DIR / "temp"
     for group_key in ("microcat", "solo", "trr"):
-        saved_paths = plot_individual(group_key, _DEMO_MOORING, out_root, show=False)
+        saved_paths = plot_individual(group_key, _DEMO_MOORING, out_root,
+                                       pre="2026_1", post="2026_2", show=False)
         print(f"saved {len(saved_paths)} {group_key} individual figures under {out_root}")
