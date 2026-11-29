@@ -57,10 +57,15 @@ PRESS_GROUPS = {
         # by an anomaly-detection rule.
         "known_bad_serials": {"7514"}, "title": "MicroCAT",
         "ref_line_dbar": 5.0,
+        "known_annotations": {},
     },
     "aquadopp": {
         "extract_group": "aquadopp", "sensor_default": "s01",
         "known_bad_serials": set(), "title": "Aquadopp",
         "ref_line_dbar": 5.0,
+        # Manually curated per-serial plot annotations, same basis as known_bad_serials.
+        # Serial 9920 is an older instrument generation lacking the fleet's zero-correction,
+        # flagged here rather than excluded or treated as a different model.
+        "known_annotations": {"9920": "known 9920 generation difference"},
     },
 }

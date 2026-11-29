@@ -30,8 +30,8 @@ Examples:
     parser.add_argument("mooring", help="path to the mooring's .mooring.yaml")
     parser.add_argument("--group", choices=_GROUPS + ("all",), default="all",
                          help="instrument group to process (default: all)")
-    parser.add_argument("--pre", default="2026_1", help="year folder for the pre-dip (default: 2026_1)")
-    parser.add_argument("--post", default="2026_2", help="year folder for the post-dip (default: 2026_2)")
+    parser.add_argument("--pre", default=None, help="year folder for the pre-dip (give --pre and/or --post)")
+    parser.add_argument("--post", default=None, help="year folder for the post-dip (give --pre and/or --post)")
     parser.add_argument("--sensor", default="s01", help="CTD sensor to use (default: s01)")
     parser.add_argument("--fit-min-press", type=float, default=800.0,
                          help="only fit stops deeper than this, in dbar (default: 800.0)")

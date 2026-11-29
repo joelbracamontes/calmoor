@@ -26,8 +26,8 @@ Examples:
         parser = argparse.ArgumentParser(prog="calmoor cond", **kwargs)
 
     parser.add_argument("mooring", help="path to the mooring's .mooring.yaml")
-    parser.add_argument("--pre", default="2026_1", help="year folder for the pre-dip (default: 2026_1)")
-    parser.add_argument("--post", default="2026_2", help="year folder for the post-dip (default: 2026_2)")
+    parser.add_argument("--pre", default=None, help="year folder for the pre-dip (give --pre and/or --post)")
+    parser.add_argument("--post", default=None, help="year folder for the post-dip (give --pre and/or --post)")
     parser.add_argument("--min-press", type=float, default=None, help="keep only bl_press greater than this")
     parser.add_argument("--max-press", type=float, default=None, help="keep only bl_press less than this")
     parser.add_argument("--exclude", default=None,
