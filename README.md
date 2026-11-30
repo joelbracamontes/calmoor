@@ -16,12 +16,8 @@ temperature, and pressure.
 
 `calmoor/data/` must contain caldip's run output ({year}/outputs_uncertainty/*.csv),
 and `calmoor/yamls/` the mooring .mooring.yaml configs (see `calmoor/paths.py`).
-Either copy them in directly, or link to avoid duplicating them:
+Either copy them in directly, or link to avoid duplicating them.
 
-```
-New-Item -ItemType Junction -Path data  -Target <path to caldip's run dir>
-New-Item -ItemType Junction -Path yamls -Target <path to caldip's yamls dir>
-```
 
 ## Install
 
