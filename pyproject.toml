@@ -21,6 +21,9 @@ dependencies = [
 [project.scripts]
 calmoor = "calmoor.cli:main"
 
+[project.optional-dependencies]
+test = ["pytest>=8.0.0"]
+
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["calmoor", "calmoor.*"]
