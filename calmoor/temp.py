@@ -13,13 +13,11 @@ import matplotlib.pyplot as plt
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from calmoor.fits import pooled_offset_with_threshold, fallback_std
 from calmoor.registry import ACC_TABLE, TEMP_GROUPS as GROUPS
+from calmoor.plotting import COLORS as _COLORS, SENSOR_MARKERS as _MARKERS
 from calmoor.extract_stats import extract_mooring_stats
 from calmoor.paths import YAMLS_DIR, OUTPUTS_DIR
 
 ACC_CTD_TEMP = ACC_TABLE["ctd_temp"]["value"]
-
-_COLORS = {"pre": "tab:blue", "post": "tab:red"}
-_MARKERS = {"s01": "o", "s02": "^"}
 
 _DEMO_MOORING = YAMLS_DIR / "dsG2_1_2026.mooring.yaml"
 
