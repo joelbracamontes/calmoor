@@ -38,6 +38,9 @@ ACC_TABLE = {
     },
 }
 
+# Manually curated, not computed - same basis as PRESS_GROUPS' known_bad_serials below.
+COND_KNOWN_BAD_SERIALS = {"7514"}
+
 # All three temperature groups use a pooled constant offset + accuracy threshold + verdict
 # (fits.pooled_offset_with_threshold), not the gain+offset regression used for conductivity.
 TEMP_GROUPS = {

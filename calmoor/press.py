@@ -15,12 +15,9 @@ from matplotlib.lines import Line2D
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from calmoor.fits import pooled_offset_plain
 from calmoor.registry import PRESS_GROUPS as GROUPS
+from calmoor.plotting import COLORS as _COLORS, SENSOR_STYLES as _SENSOR_STYLES, SENSOR_MARKERS as _SENSOR_MARKERS
 from calmoor.extract_stats import extract_mooring_stats
 from calmoor.paths import YAMLS_DIR, OUTPUTS_DIR
-
-_COLORS = {"pre": "tab:blue", "post": "tab:red"}
-_SENSOR_STYLES = {"s01": "-", "s02": "--"}
-_SENSOR_MARKERS = {"s01": "o", "s02": "^"}
 
 _LEGEND_HANDLES = [
     Line2D([0], [0], color=_COLORS["pre"], lw=1.6, label="pre-dip"),

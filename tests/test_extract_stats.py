@@ -1,12 +1,7 @@
 import pytest
 
-from calmoor.extract_stats import (
-    _clean_serial,
-    _instrument_group,
-    extract_mooring_stats,
-    extract_stats,
-    load_mooring_instruments,
-)
+from calmoor.extract_stats import _clean_serial, extract_mooring_stats, extract_stats
+from calmoor.mooring_config import _instrument_group, load_mooring_instruments
 
 _MOORING_YAML = """
 clamp:

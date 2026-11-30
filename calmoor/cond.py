@@ -15,7 +15,8 @@ from matplotlib.lines import Line2D
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from calmoor.fits import weighted_linear_fit, gain_only_fit, fallback_std
-from calmoor.registry import ACC_TABLE
+from calmoor.registry import ACC_TABLE, COND_KNOWN_BAD_SERIALS as KNOWN_BAD_SERIALS
+from calmoor.plotting import COLORS as _COLORS, SENSOR_STYLES as _SENSOR_STYLES, SENSOR_MARKERS as _SENSOR_MARKERS
 from calmoor.extract_stats import extract_mooring_stats
 from calmoor.paths import DATA_DIR, YAMLS_DIR, OUTPUTS_DIR
 
@@ -25,13 +26,6 @@ from calmoor.paths import DATA_DIR, YAMLS_DIR, OUTPUTS_DIR
 ACC_INST_COND = ACC_TABLE["microcat_cond_inst"]["value"]
 ACC_CTD_COND = {"pre": ACC_TABLE["ctd_cond_pre"]["value"], "post": ACC_TABLE["ctd_cond_post"]["value"]}
 ACC_QUAD = {dip: math.sqrt(a ** 2 + ACC_INST_COND ** 2) for dip, a in ACC_CTD_COND.items()}
-
-_COLORS = {"pre": "tab:blue", "post": "tab:red"}
-_SENSOR_STYLES = {"s01": "-", "s02": "--"}      # solid=s01 (primary CTD), dashed=s02 (secondary CTD)
-_SENSOR_MARKERS = {"s01": "o", "s02": "^"}
-
-# Manually curated, not computed by anything in this module.
-KNOWN_BAD_SERIALS = {"7514"}
 
 CALDIP_BASE = DATA_DIR
 
