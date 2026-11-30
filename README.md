@@ -18,6 +18,10 @@ temperature, and pressure.
 and `calmoor/yamls/` the mooring .mooring.yaml configs (see `calmoor/paths.py`).
 Either copy them in directly, or link to avoid duplicating them:
 
+```
+New-Item -ItemType Junction -Path data  -Target <path to caldip's run dir>
+New-Item -ItemType Junction -Path yamls -Target <path to caldip's yamls dir>
+```
 
 ## Install
 
@@ -59,9 +63,7 @@ plot_offset_vs_variance(
 ```
 
 Plots temperature offset against per-stop uncertainty, one panel per
-instrument group - tests whether a noisier stop tends to show a bigger
-offset (offset would then be a noise artifact) or whether offset is
-independent of noise (supports it being a real, stable sensor property).
+instrument group.
 
 ## Tests
 
@@ -69,7 +71,3 @@ independent of noise (supports it being a real, stable sensor property).
 pip install -e ".[test]"
 pytest tests/
 ```
-
-26 tests, under a second - no real caldip data needed, a synthetic fixture
-tree covers the CSV/YAML-reading layer, and the fit math is checked against
-hand-computed expected values. Runs in CI on every push/PR to `main`.
