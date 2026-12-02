@@ -19,7 +19,8 @@ def build_parser(subparsers=None):
 Examples:
   calmoor temp yamls/dsG2_1_2026.mooring.yaml
   calmoor temp yamls/dsG2_1_2026.mooring.yaml --group solo
-  calmoor temp yamls/dsG2_1_2026.mooring.yaml --pre 2012_1 --post 2012_2 --fit-min-press 500
+  calmoor temp yamls/dsG2_1_2026.mooring.yaml --pre 2012_1 --post 2012_2 --min-press 500
+  calmoor temp yamls/dsG2_1_2026.mooring.yaml --x-axis inst
         """,
     )
     if subparsers is not None:
@@ -33,8 +34,12 @@ Examples:
     parser.add_argument("--pre", default=None, help="year folder for the pre-dip (give --pre and/or --post)")
     parser.add_argument("--post", default=None, help="year folder for the post-dip (give --pre and/or --post)")
     parser.add_argument("--sensor", default="s01", help="CTD sensor to use (default: s01)")
-    parser.add_argument("--fit-min-press", type=float, default=800.0,
+    parser.add_argument("--min-press", type=float, default=800.0,
                          help="only fit stops deeper than this, in dbar (default: 800.0)")
+    parser.add_argument("--x-axis", choices=("pressure", "inst"), default="pressure",
+                         help="what to plot the offset against: bl_press, or the instrument's "
+                              "own temperature reading (default: pressure). Display only - "
+                              "never changes the fitted offset/threshold.")
     parser.add_argument("--out-dir", default=None, help="directory to save figures into")
     parser.add_argument("--grid", action="store_true", help="also save the combined grid overview figure")
     parser.add_argument("--show", action="store_true", help="display each figure interactively")
@@ -47,20 +52,21 @@ def run(args):
     out_dir = Path(args.out_dir) if args.out_dir else OUTPUTS_DIR / "temp"
     groups = _GROUPS if args.group == "all" else (args.group,)
 
+    grid_suffix = "" if args.x_axis == "pressure" else f"_x{args.x_axis}"
     for group_key in groups:
         saved = _temp.plot_individual(
             group_key, mooring_yaml_path, out_dir, pre=args.pre, post=args.post,
-            sensor=args.sensor, fit_min_press=args.fit_min_press, show=args.show,
+            sensor=args.sensor, min_press=args.min_press, x_axis=args.x_axis, show=args.show,
         )
         print(f"saved {len(saved)} {group_key} individual figures under {out_dir}")
 
         if args.grid:
             fig = _temp.plot_grid(
                 group_key, mooring_yaml_path, pre=args.pre, post=args.post,
-                sensor=args.sensor, fit_min_press=args.fit_min_press, show=False,
+                sensor=args.sensor, min_press=args.min_press, x_axis=args.x_axis, show=False,
             )
             if fig is not None:
-                grid_path = out_dir / f"{group_key}_grid.png"
+                grid_path = out_dir / f"{group_key}_grid{grid_suffix}.png"
                 fig.savefig(grid_path, dpi=150)
                 print(f"saved {group_key} grid figure: {grid_path}")
     return 0

@@ -38,9 +38,6 @@ ACC_TABLE = {
     },
 }
 
-# Manually curated, not computed - same basis as PRESS_GROUPS' known_bad_serials below.
-COND_KNOWN_BAD_SERIALS = {"7514"}
-
 # All three temperature groups use a pooled constant offset + accuracy threshold + verdict
 # (fits.pooled_offset_with_threshold), not the gain+offset regression used for conductivity.
 TEMP_GROUPS = {
@@ -52,23 +49,16 @@ TEMP_GROUPS = {
 # Both pressure groups use a plain pooled constant offset, with no gain/slope term and no
 # significance verdict (fits.pooled_offset_plain). ref_line_dbar is a user-chosen reference
 # line drawn on the figures for visual scale - NOT a manufacturer accuracy spec, and not used
-# in any computation.
+# in any computation. Per-serial known_bad/note data lives in each mooring's own .mooring.yaml
+# (see mooring_config.known_bad_serials()/clamp_notes()), not here - this registry ships with
+# the package and must stay specific to instrument models, not individual physical units.
 PRESS_GROUPS = {
     "microcat": {
         "extract_group": "microcat", "sensor_default": "both",
-        # Manually curated, not computed - these serials were identified by inspection, not
-        # by an anomaly-detection rule.
-        "known_bad_serials": {"7514"}, "title": "MicroCAT",
-        "ref_line_dbar": 5.0,
-        "known_annotations": {},
+        "title": "MicroCAT", "ref_line_dbar": 5.0,
     },
     "aquadopp": {
         "extract_group": "aquadopp", "sensor_default": "s01",
-        "known_bad_serials": set(), "title": "Aquadopp",
-        "ref_line_dbar": 5.0,
-        # Manually curated per-serial plot annotations, same basis as known_bad_serials.
-        # Serial 9920 is an older instrument generation lacking the fleet's zero-correction,
-        # flagged here rather than excluded or treated as a different model.
-        "known_annotations": {"9920": "known 9920 generation difference"},
+        "title": "Aquadopp", "ref_line_dbar": 5.0,
     },
 }
