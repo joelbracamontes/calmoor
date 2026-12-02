@@ -1,7 +1,6 @@
 """MicroCAT conductivity offset vs inst_cond - gain+offset regression model."""
 
 import math
-import re
 import sys
 from itertools import product
 from pathlib import Path
@@ -14,11 +13,13 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from calmoor.cal_dates import get_sensor_cal_date
 from calmoor.fits import weighted_linear_fit, gain_only_fit, fallback_std
-from calmoor.registry import ACC_TABLE, COND_KNOWN_BAD_SERIALS as KNOWN_BAD_SERIALS
+from calmoor.mooring_config import known_bad_serials
+from calmoor.registry import ACC_TABLE
 from calmoor.plotting import COLORS as _COLORS, SENSOR_STYLES as _SENSOR_STYLES, SENSOR_MARKERS as _SENSOR_MARKERS
 from calmoor.extract_stats import extract_mooring_stats
-from calmoor.paths import DATA_DIR, YAMLS_DIR, OUTPUTS_DIR
+from calmoor.paths import YAMLS_DIR, OUTPUTS_DIR
 
 # MicroCAT conductivity uses a gain+offset regression model, not the pooled models in
 # temp.py/press.py - see fits.py and registry.py.
@@ -26,8 +27,6 @@ from calmoor.paths import DATA_DIR, YAMLS_DIR, OUTPUTS_DIR
 ACC_INST_COND = ACC_TABLE["microcat_cond_inst"]["value"]
 ACC_CTD_COND = {"pre": ACC_TABLE["ctd_cond_pre"]["value"], "post": ACC_TABLE["ctd_cond_post"]["value"]}
 ACC_QUAD = {dip: math.sqrt(a ** 2 + ACC_INST_COND ** 2) for dip, a in ACC_CTD_COND.items()}
-
-CALDIP_BASE = DATA_DIR
 
 _LEGEND_HANDLES = [
     Line2D([0], [0], color=_COLORS["pre"], lw=1.6, label="pre-dip"),
@@ -40,77 +39,6 @@ _LEGEND_HANDLES = [
 ]
 
 
-def _build_microcat_cond_cal_date_lookup():
-    """MicroCAT conductivity-sensor calibration date, keyed by serial. Reads each .xmlcon's
-    own <ConductivitySensor> content rather than the filename, since some filenames glue the
-    serial to an unrelated model-code prefix."""
-    lookup = {}
-    for f in CALDIP_BASE.rglob("*.[Xx][Mm][Ll][Cc][Oo][Nn]"):
-        if f.name.startswith("._"):
-            continue
-        text = f.read_text(encoding="latin-1", errors="replace")
-        m = re.search(r'<ConductivitySensor SensorID="\d+" >\s*<SerialNumber>([^<]*)</SerialNumber>'
-                      r'\s*<CalibrationDate>([^<]*)</CalibrationDate>', text)
-        if m:
-            serial_clean = m.group(1).strip().lstrip("0") or "0"
-            lookup.setdefault(serial_clean, m.group(2).strip())
-    for f in CALDIP_BASE.rglob("*_cal_dip_data.asc"):
-        if f.name.startswith("._"):
-            continue
-        serial_clean = f.name.split("_")[0].lstrip("0") or "0"
-        if serial_clean in lookup:
-            continue
-        text = f.read_text(encoding="latin-1", errors="replace")
-        m = re.search(r"conductivity:\s+(\S+)", text)
-        if m:
-            lookup[serial_clean] = m.group(1)
-    return lookup
-
-
-_microcat_cond_cal_date_cache = None
-_CAL_DATE_CACHE_PATH = OUTPUTS_DIR / "microcat_cond_cal_dates.txt"
-
-
-def _read_cal_date_cache_file():
-    lookup = {}
-    with open(_CAL_DATE_CACHE_PATH, encoding="utf-8") as f:
-        for line in f:
-            serial, date = line.rstrip("\n").split(",", 1)
-            lookup[serial] = date
-    return lookup
-
-
-def _write_cal_date_cache_file(lookup):
-    _CAL_DATE_CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with open(_CAL_DATE_CACHE_PATH, "w", encoding="utf-8") as f:
-        for serial, date in sorted(lookup.items()):
-            f.write(f"{serial},{date}\n")
-
-
-def get_microcat_cond_cal_date(serial, refresh=False):
-    """MicroCAT conductivity-sensor calibration date for one serial. The lookup is scanned
-    from .xmlcon/.asc files only once, then saved to _CAL_DATE_CACHE_PATH; later calls (even
-    in a new process) read that file instead of rescanning.
-
-    INPUT:
-      serial   =  instrument serial number (any format)       [ str or int ]
-      refresh  =  rescan .xmlcon/.asc files instead of using
-                  the cached lookup                              [ bool ]
-
-    OUTPUT:
-      calibration date string, or "unknown" if not found         [ str ]
-    """
-    global _microcat_cond_cal_date_cache
-    if refresh:
-        _microcat_cond_cal_date_cache = None
-    if _microcat_cond_cal_date_cache is None:
-        if not refresh and _CAL_DATE_CACHE_PATH.exists():
-            _microcat_cond_cal_date_cache = _read_cal_date_cache_file()
-        else:
-            _microcat_cond_cal_date_cache = _build_microcat_cond_cal_date_lookup()
-            _write_cal_date_cache_file(_microcat_cond_cal_date_cache)
-    serial_clean = str(serial).lstrip("0") or "0"
-    return _microcat_cond_cal_date_cache.get(serial_clean, "unknown")
 
 
 # Units with no pressure sensor substitute a fixed nominal pressure (0.0 dbar) into the SBE37
@@ -146,7 +74,14 @@ def apply_no_pressure_correction(df):
 
 
 def _load_cond_data(mooring_yaml_path, pre, post, exclude_serials, min_press, max_press):
-    """Shared data load+filter for plot_grid()/plot_individual()/collect_records()."""
+    """Shared data load+filter for plot_grid()/plot_individual()/collect_records().
+
+    exclude_serials=None resolves to this mooring's own known_bad_serials(), read from
+    its .mooring.yaml clamp list - pass an explicit set/list to override.
+    """
+    if exclude_serials is None:
+        exclude_serials = known_bad_serials(mooring_yaml_path, group="microcat")
+
     df = extract_mooring_stats(
         mooring_yaml_path, group="microcat", pre=pre, post=post, sensor="both",
         only=["cond_diff", "cond_std", "ctd_cond", "bl_press", "inst_cond", "inst_temp", "inst_press"],
@@ -179,7 +114,7 @@ def _plot_one_microcat_cond_panel(ax, sub, serial, records=None):
     """
     group = sub["group"].iloc[0]
     label = sub["label"].iloc[0]
-    cal_date = get_microcat_cond_cal_date(serial)
+    cal_date = get_sensor_cal_date("conductivity", serial)
 
     for (dip, sensor), g in sub.groupby(["dip", "sensor"]):
         ax.scatter(g["inst_cond"], g["cond_diff"], color=_COLORS[dip],
@@ -267,7 +202,7 @@ def _plot_one_microcat_cond_panel(ax, sub, serial, records=None):
         ax.axhline(ACC_QUAD[dip], color=_COLORS[dip], linestyle=":", linewidth=0.7, alpha=0.5)
         ax.axhline(-ACC_QUAD[dip], color=_COLORS[dip], linestyle=":", linewidth=0.7, alpha=0.5)
 
-    ax.text(0.02, 0.98, "\n".join(result_lines), transform=ax.transAxes,
+    ax.text(1.02, 0.98, "\n".join(result_lines), transform=ax.transAxes,
             fontsize=6.5, family="monospace", va="top", ha="left", zorder=4,
             bbox=dict(boxstyle="round,pad=0.35", fc="white", ec="gray", alpha=0.55))
 
@@ -284,19 +219,20 @@ def _plot_one_microcat_cond_panel(ax, sub, serial, records=None):
     ax.set_title(f"serial {serial} ({label}, {group}) — inst C_cal: {cal_date}{title_suffix}", fontsize=8)
 
 
-def _suptitle_text(mooring_yaml_path, min_press, max_press):
+def _suptitle_text(mooring_yaml_path, min_press, max_press, any_press_corrected):
     press_label = f"bl_press in ({min_press if min_press is not None else '-inf'}, " \
                   f"{max_press if max_press is not None else 'inf'})"
+    asterisk_note = ("; * = cond_diff recomputed for stops missing inst. pressure sensor"
+                      if any_press_corrected else "")
     return (f"MicroCAT conductivity offset vs inst_cond — {mooring_yaml_path.stem}\n"
             f"s01/s02 fit SEPARATELY (not pooled); {press_label}\n"
-            f"acc_inst={ACC_INST_COND:.5f} mS/cm (VERIFIED); acc_ctd(pre)={ACC_CTD_COND['pre']:.5f}, "
-            f"acc_ctd(post)={ACC_CTD_COND['post']:.5f} mS/cm (empirical)\n"
-            f"[SIG]/[NS] = |b| > max(acc_quad, 2·se_b); * = cond_diff recomputed "
-            f"for stops missing inst. pressure sensor")
+            f"acc_inst={ACC_INST_COND:.5f} mS/cm; acc_ctd(pre)={ACC_CTD_COND['pre']:.5f}, "
+            f"acc_ctd(post)={ACC_CTD_COND['post']:.5f} mS/cm\n"
+            f"[SIG]/[NS] = |b| > max(acc_quad, 2·se_b){asterisk_note}")
 
 
 def collect_records(mooring_yaml_path, pre=None, post=None,
-                     exclude_serials=KNOWN_BAD_SERIALS, min_press=None, max_press=None):
+                     exclude_serials=None, min_press=None, max_press=None):
     """Tidy rows for every serial on this mooring, for CSV export. Draws into a throwaway
     figure (discarded) using the same panel function as plot_grid()/plot_individual(), so
     the CSV and the figures can't diverge.
@@ -306,7 +242,7 @@ def collect_records(mooring_yaml_path, pre=None, post=None,
       pre                =  year folder for the pre-dip, e.g. "2024_1"
                              or None to skip it                        [ str or None ]
       post               =  year folder for the post-dip, or None       [ str or None ]
-      exclude_serials     =  serials to drop before fitting                [ set/list of str ]
+      exclude_serials     =  serials to drop, or None for this mooring's own known_bad_serials()                [ set/list or None ]
       min_press          =  keep only bl_press > this, or None             [ float or None ]
       max_press          =  keep only bl_press < this, or None              [ float or None ]
 
@@ -322,15 +258,15 @@ def collect_records(mooring_yaml_path, pre=None, post=None,
         _plot_one_microcat_cond_panel(ax, df[df["serial"] == serial], serial, records=records)
         plt.close(fig)
 
-    # exclude_serials is deliberately not recorded here - KNOWN_BAD_SERIALS is a manual
-    # judgment call, not a computed result, and shouldn't be presented as fit metadata.
+    # exclude_serials is deliberately not recorded here - it's a manual judgment call,
+    # not a computed result, and shouldn't be presented as fit metadata.
     for r in records:
         r["min_press_filter"] = min_press
         r["max_press_filter"] = max_press
     return records
 
 
-def plot_grid(mooring_yaml_path, pre=None, post=None, exclude_serials=KNOWN_BAD_SERIALS,
+def plot_grid(mooring_yaml_path, pre=None, post=None, exclude_serials=None,
               min_press=None, max_press=None, show=True):
     """Grid-of-panels figure, one panel per serial.
 
@@ -338,7 +274,7 @@ def plot_grid(mooring_yaml_path, pre=None, post=None, exclude_serials=KNOWN_BAD_
       mooring_yaml_path  =  path to the mooring's .mooring.yaml     [ str or Path ]
       pre                =  year folder for the pre-dip, or None      [ str or None ]
       post               =  year folder for the post-dip, or None      [ str or None ]
-      exclude_serials     =  serials to drop before fitting                [ set/list of str ]
+      exclude_serials     =  serials to drop, or None for this mooring's own known_bad_serials()                [ set/list or None ]
       min_press          =  keep only bl_press > this, or None              [ float or None ]
       max_press          =  keep only bl_press < this, or None               [ float or None ]
       show               =  call plt.show() before returning                  [ bool ]
@@ -363,7 +299,9 @@ def plot_grid(mooring_yaml_path, pre=None, post=None, exclude_serials=KNOWN_BAD_
     for ax in axes[n:]:
         ax.set_visible(False)
 
-    fig.suptitle(_suptitle_text(mooring_yaml_path, min_press, max_press), y=1.12, fontsize=10)
+    any_press_corrected = bool(df["inst_press"].isna().any())
+    fig.suptitle(_suptitle_text(mooring_yaml_path, min_press, max_press, any_press_corrected),
+                 y=1.12, fontsize=10)
     fig.legend(handles=_LEGEND_HANDLES, loc="upper center", bbox_to_anchor=(0.5, 1.02),
                ncol=4, fontsize=8, frameon=False)
     fig.tight_layout(rect=[0, 0, 1, 0.88])
@@ -373,7 +311,7 @@ def plot_grid(mooring_yaml_path, pre=None, post=None, exclude_serials=KNOWN_BAD_
 
 
 def plot_individual(mooring_yaml_path, out_dir, pre=None, post=None,
-                     exclude_serials=KNOWN_BAD_SERIALS, min_press=None, max_press=None,
+                     exclude_serials=None, min_press=None, max_press=None,
                      show=False):
     """One standalone figure per serial, saved to out_dir.
 
@@ -382,7 +320,7 @@ def plot_individual(mooring_yaml_path, out_dir, pre=None, post=None,
       out_dir            =  directory to save figures into            [ str or Path ]
       pre                =  year folder for the pre-dip, or None          [ str or None ]
       post               =  year folder for the post-dip, or None          [ str or None ]
-      exclude_serials     =  serials to drop before fitting                    [ set/list of str ]
+      exclude_serials     =  serials to drop, or None for this mooring's own known_bad_serials()                    [ set/list or None ]
       min_press          =  keep only bl_press > this, or None                  [ float or None ]
       max_press          =  keep only bl_press < this, or None                   [ float or None ]
       show               =  call plt.show() for each figure                       [ bool ]
@@ -397,7 +335,8 @@ def plot_individual(mooring_yaml_path, out_dir, pre=None, post=None,
 
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    suptitle = _suptitle_text(mooring_yaml_path, min_press, max_press)
+    any_press_corrected = bool(df["inst_press"].isna().any())
+    suptitle = _suptitle_text(mooring_yaml_path, min_press, max_press, any_press_corrected)
     saved = []
     for serial in df["serial"].unique():
         fig, ax = plt.subplots(figsize=(7, 5))

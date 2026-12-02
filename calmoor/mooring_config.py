@@ -1,8 +1,13 @@
 """Mooring .yaml parsing and instrument classification - separate from
 caldip-statistics extraction (see extract_stats.py)."""
+import re
 from pathlib import Path
 
 import yaml
+
+
+def _clean_serial(s):
+    return re.sub(r"[^0-9]", "", str(s))
 
 
 def _instrument_group(e):
@@ -53,6 +58,37 @@ def load_mooring_instruments(mooring_yaml_path, group="all"):
     clamps = cfg.get("clamp", [])
     wanted = _GROUP_ALIASES.get(group, {group})
     return [e for e in clamps if _instrument_group(e) in wanted]
+
+
+def known_bad_serials(mooring_yaml_path, group="all"):
+    """Serials in this mooring's clamp list marked known_bad: true.
+
+    INPUT:
+      mooring_yaml_path  =  path to the mooring's .mooring.yaml      [ str or Path ]
+      group              =  which instrument group to consider, same
+                            choices as load_mooring_instruments()          [ str ]
+
+    OUTPUT:
+      set of serials (digits only, leading zeros stripped)                [ set of str ]
+    """
+    instruments = load_mooring_instruments(mooring_yaml_path, group=group)
+    return {_clean_serial(e["serial"]) for e in instruments if e.get("known_bad")}
+
+
+def clamp_notes(mooring_yaml_path, group="all"):
+    """Per-serial free-text notes from this mooring's clamp list (e.g. a
+    known instrument-generation quirk), for serials that have a "note" field.
+
+    INPUT:
+      mooring_yaml_path  =  path to the mooring's .mooring.yaml      [ str or Path ]
+      group              =  which instrument group to consider, same
+                            choices as load_mooring_instruments()          [ str ]
+
+    OUTPUT:
+      {serial (digits only, leading zeros stripped): note}                [ dict ]
+    """
+    instruments = load_mooring_instruments(mooring_yaml_path, group=group)
+    return {_clean_serial(e["serial"]): e["note"] for e in instruments if e.get("note")}
 
 
 def build_serial_lookup(yamls_dir):

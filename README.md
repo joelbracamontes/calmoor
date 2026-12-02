@@ -40,14 +40,70 @@ If `calmoor` isn't on PATH, run `python -m calmoor <subcommand> ...` instead.
 `calmoor-work/<channel>/` directory by default (override with `--out-dir`) -
 generated output never lives inside this repo.
 
+`--min-press` means the same thing in `cond`/`temp`/`press`: only use stops
+deeper than this for whatever calculation that command does (a regression
+fit for `cond`, a pooled weighted average for `temp`/`press`). The
+mechanics differ slightly: `cond` drops shallower stops from the data
+entirely (`cond` also has `--max-press`, for an upper bound), so they never
+appear on the scatter either; `temp`/`press` keep every stop on the
+scatter and only exclude the shallow ones from the fitted offset/threshold
+line, so you can still see them for context.
+
+`temp` also takes `--x-axis {pressure,inst}` to choose what the offset is
+plotted against (bl_press, or the instrument's own temperature reading) -
+display only, it never changes the computed offset or verdict. `cond`'s
+x-axis is always the instrument's own conductivity reading, since that's
+the regression's actual independent variable, not just a plot choice.
+Offset-vs-uncertainty is a separate question, not an x-axis choice here -
+see `diagnostics.py` below.
+
 `--pre`/`--post` give the caldip year folders to compare (e.g. `2026_1` for
 the pre-deployment dip, `2026_2` for post-recovery) - give one alone for a
 single dip, or both to compare pre vs post.
 
+## Instrument accuracy constants
+
+`cond`/`temp` compare each offset against these manufacturer- or
+measurement-based accuracy constants (`calmoor/registry.py`'s `ACC_TABLE`).
+Each one's full status and source:
+
+| Constant | Value | Status | Source |
+|---|---|---|---|
+| `microcat_cond_inst` | 0.003 mS/cm | VERIFIED | Sea-Bird SBE37 MicroCAT Initial Accuracy datasheet (0.0003 S/m) |
+| `ctd_cond_pre` | 0.00176 mS/cm | EMPIRICAL | residual std, pre-dip (MSM142 2026) bottle-vs-CTD comparison |
+| `ctd_cond_post` | 0.00135 mS/cm | EMPIRICAL | residual std, post-dip (Odon de Buen 2026) bottle-vs-CTD comparison |
+| `ctd_temp` | 0.001 degC | VERIFIED | Sea-Bird SBE3plus datasheet |
+| `microcat_temp_inst` | 0.002 degC | VERIFIED | Sea-Bird SBE37 MicroCAT datasheet |
+| `solo_temp_inst` | 0.002 degC | VERIFIED | RBR Ltd Instrument Guide RIG-008815revK, section 3.2 |
+| `trr_temp_inst` | 0.002 degC | ASSUMED | analogy to RBR Solo (same manufacturer/thermistor tech) - no official TR1050 datasheet found |
+
+`VERIFIED` = read directly off a cited manufacturer document. `EMPIRICAL` =
+derived from this cruise's own bottle/CTD comparison, not a spec sheet -
+re-derive before trusting it for a different year/cruise. `ASSUMED` =
+inferred by analogy, no direct source. The figures themselves only show the
+bare value now; this table is the place to check what backs it.
+
+## Per-serial known-bad / notes
+
+A clamp entry's `known_bad: true` excludes that serial from `cond`/`press`
+by default (same as passing `--exclude`), and a `note: "..."` string gets
+shown in `press`'s panel title. Both live in the mooring's own
+`.mooring.yaml` - never in `calmoor`'s own code - since they're facts about
+one physical unit on one mooring, not something a generic instrument-model
+constant like the accuracy table above should carry.
+
 ## Diagnostics
 
-`calmoor/diagnostics.py` isn't wired into the `calmoor` command yet - run it
-directly:
+```
+calmoor diagnostics yamls/dsK2_1_2026.mooring.yaml --pre 2026_1 --post 2026_2
+```
+
+Plots temperature offset against per-stop uncertainty, one panel per
+instrument group (microcat_sm, microcat_smp, tr1050, solo) - this is the
+offset-vs-uncertainty view mentioned above, kept separate from `temp`'s
+`--x-axis` since it isn't part of that command's threshold/decision logic.
+
+Or call the underlying function directly:
 
 ```python
 from calmoor.diagnostics import plot_offset_vs_variance
@@ -57,9 +113,6 @@ plot_offset_vs_variance(
     Path("yamls/dsK2_1_2026.mooring.yaml"), pre="2026_1", post="2026_2",
 )
 ```
-
-Plots temperature offset against per-stop uncertainty, one panel per
-instrument group.
 
 ## Tests
 

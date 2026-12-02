@@ -31,7 +31,8 @@ Examples:
     parser.add_argument("--min-press", type=float, default=None, help="keep only bl_press greater than this")
     parser.add_argument("--max-press", type=float, default=None, help="keep only bl_press less than this")
     parser.add_argument("--exclude", default=None,
-                         help="comma-separated serials to drop (default: built-in known-bad list)")
+                         help="comma-separated serials to drop "
+                              "(default: this mooring's own known_bad: true clamp entries)")
     parser.add_argument("--out-dir", default=None, help="directory to save figures into")
     parser.add_argument("--grid", action="store_true", help="also save the combined grid overview figure")
     parser.add_argument("--show", action="store_true", help="display each figure interactively")
@@ -42,7 +43,7 @@ def run(args):
     """Execute the cond subcommand. Returns exit code."""
     mooring_yaml_path = Path(args.mooring)
     out_dir = Path(args.out_dir) if args.out_dir else OUTPUTS_DIR / "cond"
-    exclude = set(args.exclude.split(",")) if args.exclude else _cond.KNOWN_BAD_SERIALS
+    exclude = set(args.exclude.split(",")) if args.exclude else None
 
     saved = _cond.plot_individual(
         mooring_yaml_path, out_dir, pre=args.pre, post=args.post, exclude_serials=exclude,
