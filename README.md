@@ -40,6 +40,22 @@ If `calmoor` isn't on PATH, run `python -m calmoor <subcommand> ...` instead.
 `calmoor-work/<channel>/` directory by default (override with `--out-dir`) -
 generated output never lives inside this repo.
 
+`--min-press` means the same thing in `cond`/`temp`/`press`: only use stops
+deeper than this for whatever calculation that command does (a regression
+fit for `cond`, a pooled weighted average for `temp`/`press`). The
+mechanics differ slightly: `cond` drops shallower stops from the data
+entirely (`cond` also has `--max-press`, for an upper bound), so they never
+appear on the scatter either; `temp`/`press` keep every stop on the
+scatter and only exclude the shallow ones from the fitted offset/threshold
+line, so you can still see them for context.
+
+`temp` also takes `--x-axis {pressure,inst,std}` to choose what the offset
+is plotted against (bl_press, the instrument's own temperature reading, or
+its per-stop uncertainty) - display only, it never changes the computed
+offset or verdict. `cond`'s x-axis is always the instrument's own
+conductivity reading, since that's the regression's actual independent
+variable, not just a plot choice.
+
 `--pre`/`--post` give the caldip year folders to compare (e.g. `2026_1` for
 the pre-deployment dip, `2026_2` for post-recovery) - give one alone for a
 single dip, or both to compare pre vs post.

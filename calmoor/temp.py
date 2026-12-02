@@ -21,42 +21,56 @@ ACC_CTD_TEMP = ACC_TABLE["ctd_temp"]["value"]
 
 _DEMO_MOORING = YAMLS_DIR / "dsG2_1_2026.mooring.yaml"
 
+# x-axis is a display choice only - the pooled offset/threshold never depends on x, so
+# choosing one here never changes a computed number, only what the scatter is plotted against.
+X_AXIS_COLUMNS = {"pressure": "bl_press", "inst": "inst_temp", "std": "temp_std_paired"}
+X_AXIS_LABELS = {
+    "pressure": "Bottle stop pressure P (dbar)",
+    "inst": "Instrument temperature, inst_temp (deg C)",
+    "std": "Per-stop uncertainty, temp_std_paired (deg C)",
+}
 
-def _plot_one_temp_panel(ax, sub, serial, acc_inst, sensor, fit_min_press, records=None):
-    """Draw one serial's panel: temp_diff_paired vs bl_press, colored by dip, with the pooled
-    offset, threshold lines, and a CORRECT/No verdict.
+
+def _plot_one_temp_panel(ax, sub, serial, acc_inst, sensor, min_press, x_axis="pressure", records=None):
+    """Draw one serial's panel: temp_diff_paired vs the chosen x-axis, colored by dip, with
+    the pooled offset, threshold lines, and a CORRECT/No verdict.
 
     INPUT:
-      ax             =  axes to draw into                       [ matplotlib.axes.Axes ]
-      sub            =  this serial's data                        [ pandas.DataFrame ]
-      serial         =  instrument serial number                     [ str or int ]
-      acc_inst       =  instrument's accuracy constant                 [ float ]
-      sensor         =  which CTD sensor these rows came from              [ str ]
-      fit_min_press  =  only fit stops deeper than this (dbar)               [ float ]
-      records        =  if given, tidy-format rows are appended to it for
-                        CSV export                                           [ list or None ]
+      ax         =  axes to draw into                           [ matplotlib.axes.Axes ]
+      sub        =  this serial's data                            [ pandas.DataFrame ]
+      serial     =  instrument serial number                         [ str or int ]
+      acc_inst   =  instrument's accuracy constant                     [ float ]
+      sensor     =  which CTD sensor these rows came from                  [ str ]
+      min_press  =  only fit stops deeper than this (dbar) - always by
+                    real pressure, regardless of x_axis                      [ float ]
+      x_axis     =  "pressure", "inst", or "std" - which column to
+                    scatter the offset against                               [ str ]
+      records    =  if given, tidy-format rows are appended to it for
+                    CSV export                                               [ list or None ]
 
     OUTPUT:
       none; draws onto ax and appends to records in place
     """
     group = sub["group"].iloc[0]
     label = sub["label"].iloc[0]
+    x_col = X_AXIS_COLUMNS[x_axis]
 
     for dip, grp in sub.groupby("dip"):
         diff = grp["temp_diff_paired"].to_numpy(dtype=float)
         std = grp["temp_std_paired"].to_numpy(dtype=float)
         press = grp["bl_press"].to_numpy(dtype=float)
+        x = grp[x_col].to_numpy(dtype=float)
         # A missing per-stop std (e.g. a cruise/year where it wasn't computed) falls back to
         # acc_inst rather than dropping the row.
         valid = ~np.isnan(diff)
         if valid.sum() < 2:
             continue
-        diff, std, press = diff[valid], fallback_std(std[valid], acc_inst), press[valid]
+        diff, std, press, x = diff[valid], fallback_std(std[valid], acc_inst), press[valid], x[valid]
 
-        ax.scatter(press, diff, color=_COLORS[dip], marker=_MARKERS.get(sensor, "o"),
+        ax.scatter(x, diff, color=_COLORS[dip], marker=_MARKERS.get(sensor, "o"),
                    alpha=0.7, label=dip)
 
-        fit_mask = press > fit_min_press
+        fit_mask = press > min_press
         if fit_mask.sum() < 2:
             continue
         fit = pooled_offset_with_threshold(diff[fit_mask], std[fit_mask], ACC_CTD_TEMP, acc_inst)
@@ -79,7 +93,7 @@ def _plot_one_temp_panel(ax, sub, serial, acc_inst, sensor, fit_min_press, recor
             })
 
     ax.axhline(0.0, color="k", linewidth=0.8)
-    ax.set_xlabel("Bottle stop pressure P (dbar)")
+    ax.set_xlabel(X_AXIS_LABELS[x_axis])
     ax.set_ylabel("Temperature offset, inst - ctd (deg C)")
     ax.set_title(f"serial {serial} ({label}, {group})")
     ax.legend(fontsize=7, loc="upper left")
@@ -89,12 +103,12 @@ def _load_temp_data(group_key, mooring_yaml_path, pre, post, sensor):
     cfg = GROUPS[group_key]
     return extract_mooring_stats(
         mooring_yaml_path, group=cfg["extract_group"], pre=pre, post=post, sensor=sensor,
-        only=["temp_diff_paired", "temp_std_paired"],
+        only=["temp_diff_paired", "temp_std_paired", "inst_temp"],
     )
 
 
 def collect_records(group_key, mooring_yaml_path, pre=None, post=None, sensor="s01",
-                     fit_min_press=800.0):
+                     min_press=800.0):
     """Tidy rows for every serial in this group on this mooring, for CSV export. Draws into a
     throwaway figure (discarded) using the same panel function as plot_grid()/plot_individual(),
     so the CSV and the figures can't diverge.
@@ -105,7 +119,7 @@ def collect_records(group_key, mooring_yaml_path, pre=None, post=None, sensor="s
       pre                =  year folder for the pre-dip, or None            [ str or None ]
       post               =  year folder for the post-dip, or None           [ str or None ]
       sensor             =  which CTD sensor to use                           [ str ]
-      fit_min_press      =  only fit stops deeper than this (dbar)              [ float ]
+      min_press          =  only fit stops deeper than this (dbar)              [ float ]
 
     OUTPUT:
       one tidy-format dict per (serial, dip) row     [ list of dict ]
@@ -119,7 +133,7 @@ def collect_records(group_key, mooring_yaml_path, pre=None, post=None, sensor="s
     for serial in df["serial"].unique():
         fig, ax = plt.subplots()
         _plot_one_temp_panel(ax, df[df["serial"] == serial], serial,
-                              acc_entry["value"], sensor, fit_min_press, records=records)
+                              acc_entry["value"], sensor, min_press, records=records)
         plt.close(fig)
 
     for r in records:
@@ -127,18 +141,18 @@ def collect_records(group_key, mooring_yaml_path, pre=None, post=None, sensor="s
         r["acc_inst_status"] = acc_entry["status"]
         r["acc_ctd_value"] = ACC_CTD_TEMP
         r["acc_ctd_status"] = ACC_TABLE["ctd_temp"]["status"]
-        r["fit_min_press_filter"] = fit_min_press
+        r["min_press_filter"] = min_press
     return records
 
 
-def _suptitle_text(cfg, acc_entry, mooring_yaml_path, fit_min_press):
-    return (f"{cfg['title']} temperature offset vs pressure \u2014 {mooring_yaml_path.stem}\n"
+def _suptitle_text(cfg, acc_entry, mooring_yaml_path, min_press):
+    return (f"{cfg['title']} temperature offset \u2014 {mooring_yaml_path.stem}\n"
             f"acc_inst={acc_entry['value']:.3f} degC ({acc_entry['status']}: {acc_entry['source']}); "
-            f"acc_ctd={ACC_CTD_TEMP:.3f} degC; fit on bl_press>{fit_min_press:.0f} dbar")
+            f"acc_ctd={ACC_CTD_TEMP:.3f} degC; fit on bl_press>{min_press:.0f} dbar")
 
 
 def plot_grid(group_key, mooring_yaml_path, pre=None, post=None, sensor="s01",
-              fit_min_press=800.0, show=True):
+              min_press=800.0, x_axis="pressure", show=True):
     """Grid-of-panels figure, one panel per serial.
 
     INPUT:
@@ -147,7 +161,9 @@ def plot_grid(group_key, mooring_yaml_path, pre=None, post=None, sensor="s01",
       pre                =  year folder for the pre-dip, or None            [ str or None ]
       post               =  year folder for the post-dip, or None           [ str or None ]
       sensor             =  which CTD sensor to use                           [ str ]
-      fit_min_press      =  only fit stops deeper than this (dbar)              [ float ]
+      min_press          =  only fit stops deeper than this (dbar)              [ float ]
+      x_axis             =  "pressure", "inst", or "std" - see
+                            _plot_one_temp_panel                                [ str ]
       show               =  call plt.show() before returning                     [ bool ]
 
     OUTPUT:
@@ -169,11 +185,11 @@ def plot_grid(group_key, mooring_yaml_path, pre=None, post=None, sensor="s01",
 
     for ax, serial in zip(axes, serials):
         _plot_one_temp_panel(ax, df[df["serial"] == serial], serial,
-                              acc_entry["value"], sensor, fit_min_press)
+                              acc_entry["value"], sensor, min_press, x_axis)
     for ax in axes[n:]:
         ax.set_visible(False)
 
-    fig.suptitle(_suptitle_text(cfg, acc_entry, mooring_yaml_path, fit_min_press), y=1.03)
+    fig.suptitle(_suptitle_text(cfg, acc_entry, mooring_yaml_path, min_press), y=1.03)
     fig.tight_layout()
     if show:
         plt.show()
@@ -181,7 +197,7 @@ def plot_grid(group_key, mooring_yaml_path, pre=None, post=None, sensor="s01",
 
 
 def plot_individual(group_key, mooring_yaml_path, out_dir, pre=None, post=None,
-                     sensor="s01", fit_min_press=800.0, show=False):
+                     sensor="s01", min_press=800.0, x_axis="pressure", show=False):
     """One standalone figure per serial, saved to out_dir.
 
     INPUT:
@@ -191,7 +207,9 @@ def plot_individual(group_key, mooring_yaml_path, out_dir, pre=None, post=None,
       pre                =  year folder for the pre-dip, or None              [ str or None ]
       post               =  year folder for the post-dip, or None             [ str or None ]
       sensor             =  which CTD sensor to use                             [ str ]
-      fit_min_press      =  only fit stops deeper than this (dbar)                [ float ]
+      min_press          =  only fit stops deeper than this (dbar)                [ float ]
+      x_axis             =  "pressure", "inst", or "std" - see
+                            _plot_one_temp_panel                                  [ str ]
       show               =  call plt.show() for each figure                        [ bool ]
 
     OUTPUT:
@@ -206,15 +224,16 @@ def plot_individual(group_key, mooring_yaml_path, out_dir, pre=None, post=None,
 
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    suptitle = _suptitle_text(cfg, acc_entry, mooring_yaml_path, fit_min_press)
+    suptitle = _suptitle_text(cfg, acc_entry, mooring_yaml_path, min_press)
+    suffix = "" if x_axis == "pressure" else f"_x{x_axis}"
     saved = []
     for serial in df["serial"].unique():
         fig, ax = plt.subplots(figsize=(7, 5))
         _plot_one_temp_panel(ax, df[df["serial"] == serial], serial,
-                              acc_entry["value"], sensor, fit_min_press)
+                              acc_entry["value"], sensor, min_press, x_axis)
         fig.suptitle(suptitle, y=1.12, fontsize=7)
         fig.tight_layout(rect=[0, 0, 1, 0.88])
-        out_path = out_dir / f"{group_key}_temp_{serial}_{mooring_yaml_path.stem}.png"
+        out_path = out_dir / f"{group_key}_temp_{serial}_{mooring_yaml_path.stem}{suffix}.png"
         fig.savefig(out_path, dpi=150, bbox_inches="tight")
         saved.append(out_path)
         if show:

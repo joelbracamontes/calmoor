@@ -33,7 +33,7 @@ _DEMO_MOORINGS = {
 }
 
 
-def _plot_one_press_panel(ax, sub, serial, fit_min_press, title_suffix="", records=None,
+def _plot_one_press_panel(ax, sub, serial, min_press, title_suffix="", records=None,
                            ref_line_dbar=None):
     """Draw one serial's panel: press_diff_paired vs ctd_press, with the pooled constant
     offset per dip/sensor.
@@ -42,7 +42,7 @@ def _plot_one_press_panel(ax, sub, serial, fit_min_press, title_suffix="", recor
       ax             =  axes to draw into                        [ matplotlib.axes.Axes ]
       sub            =  this serial's data                         [ pandas.DataFrame ]
       serial         =  instrument serial number                      [ str or int ]
-      fit_min_press  =  only fit stops deeper than this (dbar)          [ float ]
+      min_press      =  only fit stops deeper than this (dbar)          [ float ]
       title_suffix   =  text appended to the panel title                  [ str ]
       records        =  if given, tidy-format rows are appended to it for
                         CSV export                                         [ list or None ]
@@ -65,7 +65,7 @@ def _plot_one_press_panel(ax, sub, serial, fit_min_press, title_suffix="", recor
         press = g["ctd_press"].to_numpy(dtype=float)
         diff = g["press_diff_paired"].to_numpy(dtype=float)
         std = g["press_std_paired"].to_numpy(dtype=float)
-        fit_mask = press > fit_min_press
+        fit_mask = press > min_press
         if fit_mask.sum() < 2:
             result_lines.append(f"{dip}/{sens}: n<2 deep stops, skipped")
             continue
@@ -106,7 +106,7 @@ def _load_press_data(group_key, mooring_yaml_path, pre, post, sensor, exclude_se
 
 
 def collect_records(group_key, mooring_yaml_path, pre=None, post=None, sensor=None,
-                     exclude_serials=None, fit_min_press=800.0):
+                     exclude_serials=None, min_press=800.0):
     """Tidy rows for every serial in this group on this mooring, for CSV export. Draws into a
     throwaway figure (discarded) using the same panel function as plot_grid()/plot_individual(),
     so the CSV and the figures can't diverge.
@@ -120,7 +120,7 @@ def collect_records(group_key, mooring_yaml_path, pre=None, post=None, sensor=No
                             group's default                                [ str or None ]
       exclude_serials     =  serials to drop, or None for the group's
                             default                                          [ set/list or None ]
-      fit_min_press      =  only fit stops deeper than this (dbar)              [ float ]
+      min_press          =  only fit stops deeper than this (dbar)              [ float ]
 
     OUTPUT:
       one tidy-format dict per (serial, dip, sensor) row     [ list of dict ]
@@ -134,26 +134,26 @@ def collect_records(group_key, mooring_yaml_path, pre=None, post=None, sensor=No
     records = []
     for serial in df["serial"].unique():
         fig, ax = plt.subplots()
-        _plot_one_press_panel(ax, df[df["serial"] == serial], serial, fit_min_press,
+        _plot_one_press_panel(ax, df[df["serial"] == serial], serial, min_press,
                                records=records)
         plt.close(fig)
 
     # exclude_serials is deliberately not recorded - known_bad_serials is a manual judgment
     # call, not a computed result, and shouldn't be presented as fit metadata.
     for r in records:
-        r["fit_min_press_filter"] = fit_min_press
+        r["min_press_filter"] = min_press
     return records
 
 
-def _suptitle_text(cfg, mooring_yaml_path, fit_min_press):
+def _suptitle_text(cfg, mooring_yaml_path, min_press):
     return (f"{cfg['title']} pressure offset vs ctd_press \u2014 {mooring_yaml_path.stem}\n"
             f"pooled CONSTANT offset only (no gain/slope term, no significance test), "
-            f"fit on ctd_press>{fit_min_press:.0f} dbar; "
+            f"fit on ctd_press>{min_press:.0f} dbar; "
             f"ref. line at \u00b1{cfg['ref_line_dbar']:.0f} dbar (user-chosen, not accuracy)")
 
 
 def plot_grid(group_key, mooring_yaml_path, pre=None, post=None, sensor=None,
-              exclude_serials=None, fit_min_press=800.0, show=True):
+              exclude_serials=None, min_press=800.0, show=True):
     """Grid-of-panels figure, one panel per serial.
 
     INPUT:
@@ -165,7 +165,7 @@ def plot_grid(group_key, mooring_yaml_path, pre=None, post=None, sensor=None,
                             default                                        [ str or None ]
       exclude_serials     =  serials to drop, or None for the group's
                             default                                          [ set/list or None ]
-      fit_min_press      =  only fit stops deeper than this (dbar)              [ float ]
+      min_press          =  only fit stops deeper than this (dbar)              [ float ]
       show               =  call plt.show() before returning                     [ bool ]
 
     OUTPUT:
@@ -189,12 +189,12 @@ def plot_grid(group_key, mooring_yaml_path, pre=None, post=None, sensor=None,
     for ax, serial in zip(axes, serials):
         note = cfg.get("known_annotations", {}).get(str(serial).strip())
         suffix = f"  [{note}]" if note else ""
-        _plot_one_press_panel(ax, df[df["serial"] == serial], serial, fit_min_press, suffix,
+        _plot_one_press_panel(ax, df[df["serial"] == serial], serial, min_press, suffix,
                               ref_line_dbar=cfg["ref_line_dbar"])
     for ax in axes[n:]:
         ax.set_visible(False)
 
-    fig.suptitle(_suptitle_text(cfg, mooring_yaml_path, fit_min_press), y=1.10, fontsize=10)
+    fig.suptitle(_suptitle_text(cfg, mooring_yaml_path, min_press), y=1.10, fontsize=10)
     fig.legend(handles=_LEGEND_HANDLES, loc="upper center", bbox_to_anchor=(0.5, 1.02),
                ncol=3, fontsize=8, frameon=False)
     fig.tight_layout(rect=[0, 0, 1, 0.88])
@@ -204,7 +204,7 @@ def plot_grid(group_key, mooring_yaml_path, pre=None, post=None, sensor=None,
 
 
 def plot_individual(group_key, mooring_yaml_path, out_dir, pre=None, post=None,
-                     sensor=None, exclude_serials=None, fit_min_press=800.0, show=False):
+                     sensor=None, exclude_serials=None, min_press=800.0, show=False):
     """One standalone figure per serial, saved to out_dir.
 
     INPUT:
@@ -217,7 +217,7 @@ def plot_individual(group_key, mooring_yaml_path, out_dir, pre=None, post=None,
                             default                                           [ str or None ]
       exclude_serials     =  serials to drop, or None for the group's
                             default                                             [ set/list or None ]
-      fit_min_press      =  only fit stops deeper than this (dbar)                [ float ]
+      min_press          =  only fit stops deeper than this (dbar)                [ float ]
       show               =  call plt.show() for each figure                        [ bool ]
 
     OUTPUT:
@@ -233,13 +233,13 @@ def plot_individual(group_key, mooring_yaml_path, out_dir, pre=None, post=None,
 
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    suptitle = _suptitle_text(cfg, mooring_yaml_path, fit_min_press)
+    suptitle = _suptitle_text(cfg, mooring_yaml_path, min_press)
     saved = []
     for serial in df["serial"].unique():
         note = cfg.get("known_annotations", {}).get(str(serial).strip())
         suffix = f"  [{note}]" if note else ""
         fig, ax = plt.subplots(figsize=(7, 5))
-        _plot_one_press_panel(ax, df[df["serial"] == serial], serial, fit_min_press, suffix,
+        _plot_one_press_panel(ax, df[df["serial"] == serial], serial, min_press, suffix,
                               ref_line_dbar=cfg["ref_line_dbar"])
         fig.suptitle(suptitle, y=1.18, fontsize=7)
         fig.legend(handles=_LEGEND_HANDLES, loc="upper center", bbox_to_anchor=(0.5, 0.02),

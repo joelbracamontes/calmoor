@@ -35,7 +35,7 @@ Examples:
     parser.add_argument("--sensor", default=None, help="CTD sensor to use (default: group's own default)")
     parser.add_argument("--exclude", default=None,
                          help="comma-separated serials to drop (default: group's own known-bad list)")
-    parser.add_argument("--fit-min-press", type=float, default=800.0,
+    parser.add_argument("--min-press", type=float, default=800.0,
                          help="only fit stops deeper than this, in dbar (default: 800.0)")
     parser.add_argument("--out-dir", default=None, help="directory to save figures into")
     parser.add_argument("--grid", action="store_true", help="also save the combined grid overview figure")
@@ -53,7 +53,7 @@ def run(args):
     for group_key in groups:
         saved = _press.plot_individual(
             group_key, mooring_yaml_path, out_dir, pre=args.pre, post=args.post,
-            sensor=args.sensor, exclude_serials=exclude, fit_min_press=args.fit_min_press,
+            sensor=args.sensor, exclude_serials=exclude, min_press=args.min_press,
             show=args.show,
         )
         print(f"saved {len(saved)} {group_key} individual figures under {out_dir}")
@@ -61,7 +61,7 @@ def run(args):
         if args.grid:
             fig = _press.plot_grid(
                 group_key, mooring_yaml_path, pre=args.pre, post=args.post,
-                sensor=args.sensor, exclude_serials=exclude, fit_min_press=args.fit_min_press,
+                sensor=args.sensor, exclude_serials=exclude, min_press=args.min_press,
                 show=False,
             )
             if fig is not None:
