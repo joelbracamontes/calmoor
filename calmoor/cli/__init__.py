@@ -7,6 +7,7 @@ Entry point: the `calmoor` command dispatches to subcommands.
   calmoor press  -- MicroCAT/Aquadopp pressure offset figures
   calmoor csv    -- tidy per-mooring / cross-mooring CSV export
   calmoor check  -- verify instrument capture/log files against the setup/cal-dip protocol
+  calmoor diagnostics -- offset-vs-variance diagnostic figure
 """
 
 import sys
@@ -17,6 +18,7 @@ from calmoor.cli import temp as _temp
 from calmoor.cli import press as _press
 from calmoor.cli import csv as _csv
 from calmoor.cli import check as _check
+from calmoor.cli import diagnostics as _diagnostics
 
 
 def main(argv=None):
@@ -32,6 +34,7 @@ def main(argv=None):
     _press.build_parser(subparsers)
     _csv.build_parser(subparsers)
     _check.build_parser(subparsers)
+    _diagnostics.build_parser(subparsers)
 
     args = parser.parse_args(argv)
 
@@ -45,6 +48,8 @@ def main(argv=None):
         return _csv.run(args)
     if args.command == "check":
         return _check.run(args)
+    if args.command == "diagnostics":
+        return _diagnostics.run(args)
 
 
 if __name__ == "__main__":

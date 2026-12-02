@@ -63,8 +63,16 @@ single dip, or both to compare pre vs post.
 
 ## Diagnostics
 
-`calmoor/diagnostics.py` isn't wired into the `calmoor` command yet - run it
-directly:
+```
+calmoor diagnostics yamls/dsK2_1_2026.mooring.yaml --pre 2026_1 --post 2026_2
+```
+
+Plots temperature offset against per-stop uncertainty, one panel per
+instrument group (microcat_sm, microcat_smp, tr1050, solo) - this is the
+offset-vs-uncertainty view mentioned above, kept separate from `temp`'s
+`--x-axis` since it isn't part of that command's threshold/decision logic.
+
+Or call the underlying function directly:
 
 ```python
 from calmoor.diagnostics import plot_offset_vs_variance
@@ -74,9 +82,6 @@ plot_offset_vs_variance(
     Path("yamls/dsK2_1_2026.mooring.yaml"), pre="2026_1", post="2026_2",
 )
 ```
-
-Plots temperature offset against per-stop uncertainty, one panel per
-instrument group.
 
 ## Tests
 
