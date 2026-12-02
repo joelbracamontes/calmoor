@@ -37,8 +37,8 @@ calmoor csv --all --pre 2026_1 --post 2026_2
 
 If `calmoor` isn't on PATH, run `python -m calmoor <subcommand> ...` instead.
 `calmoor <subcommand> --help` lists all options. Each writes into a sibling
-`calmoor-work/<channel>/` directory by default (override with `--out-dir`) -
-generated output never lives inside this repo.
+`calmoor-work/<channel>/` directory by default (override with `--out-dir`).
+Generated output never lives inside this repo.
 
 `--min-press` means the same thing in `cond`/`temp`/`press`: only use stops
 deeper than this for whatever calculation that command does (a regression
@@ -50,15 +50,15 @@ scatter and only exclude the shallow ones from the fitted offset/threshold
 line, so you can still see them for context.
 
 `temp` also takes `--x-axis {pressure,inst}` to choose what the offset is
-plotted against (bl_press, or the instrument's own temperature reading) -
-display only, it never changes the computed offset or verdict. `cond`'s
+plotted against (bl_press, or the instrument's own temperature reading).
+Display only; it never changes the computed offset or verdict. `cond`'s
 x-axis is always the instrument's own conductivity reading, since that's
 the regression's actual independent variable, not just a plot choice.
-Offset-vs-uncertainty is a separate question, not an x-axis choice here -
+Offset-vs-uncertainty is a separate question, not an x-axis choice here;
 see `diagnostics.py` below.
 
 `--pre`/`--post` give the caldip year folders to compare (e.g. `2026_1` for
-the pre-deployment dip, `2026_2` for post-recovery) - give one alone for a
+the pre-deployment dip, `2026_2` for post-recovery). Give one alone for a
 single dip, or both to compare pre vs post.
 
 ## Checking instrument programming (before deployment)
@@ -74,12 +74,12 @@ calmoor check aquadopp dsK3/*.txt --context cal_dip
 calmoor check rbr --context deployment
 ```
 
-`--context` is `deployment` or `cal_dip` - the two protocols disagree on
-some things (e.g. `SAMPLENUM=0` erases the instrument's logged data: a fresh
-deployment requires it, but sending it during a cal-dip on a still-deployed
-instrument would wipe the mooring's record).
+`--context` is `deployment` or `cal_dip`. The two protocols disagree on
+some things: `SAMPLENUM=0` erases the instrument's logged data, which a
+fresh deployment requires but a cal-dip on a still-deployed instrument
+must not send.
 
-Results are grouped into one `.txt` table per mooring - by default, each
+Results are grouped into one `.txt` table per mooring, by default each
 file's containing directory (the normal case, since files are already laid
 out per mooring on disk). Use `--group-by yaml` instead to group by looking
 up each file's serial number in `calmoor/yamls/*.mooring.yaml`, for
@@ -87,11 +87,12 @@ re-checking an already-recovered mission.
 
 `--build-yaml` (only with the default directory grouping) also writes a
 minimal scaffold `.mooring.yaml` (serial + instrument only) per group to
-`calmoor-work/yaml_drafts/`, useful as a starting point for the real yaml -
-it never writes into `calmoor/yamls/` itself.
+`calmoor-work/yaml_drafts/`, useful as a starting point for the real yaml.
+It never writes into `calmoor/yamls/` itself.
 
-RBR soloT has no capture file at all - the protocol relies on a screenshot
+RBR soloT has no capture file at all; the protocol relies on a screenshot
 instead, so `calmoor check rbr` just reports that explicitly.
+
 ## Instrument accuracy constants
 
 `cond`/`temp` compare each offset against these manufacturer- or
@@ -101,15 +102,15 @@ Each one's full status and source:
 | Constant | Value | Status | Source |
 |---|---|---|---|
 | `microcat_cond_inst` | 0.003 mS/cm | VERIFIED | Sea-Bird SBE37 MicroCAT Initial Accuracy datasheet (0.0003 S/m) |
-| `ctd_cond_pre` | 0.00176 mS/cm | EMPIRICAL | residual std, pre-dip (MSM142 2026) bottle-vs-CTD comparison |
-| `ctd_cond_post` | 0.00135 mS/cm | EMPIRICAL | residual std, post-dip (Odon de Buen 2026) bottle-vs-CTD comparison |
+| `ctd_cond_pre` | 0.00176 mS/cm | EMPIRICAL | residual std, pre-dip bottle-vs-CTD comparison |
+| `ctd_cond_post` | 0.00135 mS/cm | EMPIRICAL | residual std, post-dip bottle-vs-CTD comparison |
 | `ctd_temp` | 0.001 degC | VERIFIED | Sea-Bird SBE3plus datasheet |
 | `microcat_temp_inst` | 0.002 degC | VERIFIED | Sea-Bird SBE37 MicroCAT datasheet |
 | `solo_temp_inst` | 0.002 degC | VERIFIED | RBR Ltd Instrument Guide RIG-008815revK, section 3.2 |
-| `trr_temp_inst` | 0.002 degC | ASSUMED | analogy to RBR Solo (same manufacturer/thermistor tech) - no official TR1050 datasheet found |
+| `trr_temp_inst` | 0.002 degC | ASSUMED | analogy to RBR Solo, same manufacturer/thermistor tech; no TR1050 datasheet found |
 
 `VERIFIED` = read directly off a cited manufacturer document. `EMPIRICAL` =
-derived from this cruise's own bottle/CTD comparison, not a spec sheet -
+derived from this cruise's own bottle/CTD comparison, not a spec sheet;
 re-derive before trusting it for a different year/cruise. `ASSUMED` =
 inferred by analogy, no direct source. The figures themselves only show the
 bare value now; this table is the place to check what backs it.
@@ -119,9 +120,9 @@ bare value now; this table is the place to check what backs it.
 A clamp entry's `known_bad: true` excludes that serial from `cond`/`press`
 by default (same as passing `--exclude`), and a `note: "..."` string gets
 shown in `press`'s panel title. Both live in the mooring's own
-`.mooring.yaml` - never in `calmoor`'s own code - since they're facts about
-one physical unit on one mooring, not something a generic instrument-model
-constant like the accuracy table above should carry.
+`.mooring.yaml`, never in `calmoor`'s own code: they're facts about one
+physical unit on one mooring, not a generic instrument-model constant like
+the accuracy table above.
 
 ## Diagnostics
 
@@ -130,7 +131,7 @@ calmoor diagnostics yamls/dsK2_1_2026.mooring.yaml --pre 2026_1 --post 2026_2
 ```
 
 Plots temperature offset against per-stop uncertainty, one panel per
-instrument group (microcat_sm, microcat_smp, tr1050, solo) - this is the
+instrument group (microcat_sm, microcat_smp, tr1050, solo). This is the
 offset-vs-uncertainty view mentioned above, kept separate from `temp`'s
 `--x-axis` since it isn't part of that command's threshold/decision logic.
 
