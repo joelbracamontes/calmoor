@@ -23,11 +23,10 @@ _DEMO_MOORING = YAMLS_DIR / "dsG2_1_2026.mooring.yaml"
 
 # x-axis is a display choice only - the pooled offset/threshold never depends on x, so
 # choosing one here never changes a computed number, only what the scatter is plotted against.
-X_AXIS_COLUMNS = {"pressure": "bl_press", "inst": "inst_temp", "std": "temp_std_paired"}
+X_AXIS_COLUMNS = {"pressure": "bl_press", "inst": "inst_temp"}
 X_AXIS_LABELS = {
     "pressure": "Bottle stop pressure P (dbar)",
     "inst": "Instrument temperature, inst_temp (deg C)",
-    "std": "Per-stop uncertainty, temp_std_paired (deg C)",
 }
 
 
@@ -43,8 +42,8 @@ def _plot_one_temp_panel(ax, sub, serial, acc_inst, sensor, min_press, x_axis="p
       sensor     =  which CTD sensor these rows came from                  [ str ]
       min_press  =  only fit stops deeper than this (dbar) - always by
                     real pressure, regardless of x_axis                      [ float ]
-      x_axis     =  "pressure", "inst", or "std" - which column to
-                    scatter the offset against                               [ str ]
+      x_axis     =  "pressure" or "inst" - which column to scatter the
+                    offset against                                           [ str ]
       records    =  if given, tidy-format rows are appended to it for
                     CSV export                                               [ list or None ]
 
@@ -162,7 +161,7 @@ def plot_grid(group_key, mooring_yaml_path, pre=None, post=None, sensor="s01",
       post               =  year folder for the post-dip, or None           [ str or None ]
       sensor             =  which CTD sensor to use                           [ str ]
       min_press          =  only fit stops deeper than this (dbar)              [ float ]
-      x_axis             =  "pressure", "inst", or "std" - see
+      x_axis             =  "pressure" or "inst" - see
                             _plot_one_temp_panel                                [ str ]
       show               =  call plt.show() before returning                     [ bool ]
 
@@ -208,7 +207,7 @@ def plot_individual(group_key, mooring_yaml_path, out_dir, pre=None, post=None,
       post               =  year folder for the post-dip, or None             [ str or None ]
       sensor             =  which CTD sensor to use                             [ str ]
       min_press          =  only fit stops deeper than this (dbar)                [ float ]
-      x_axis             =  "pressure", "inst", or "std" - see
+      x_axis             =  "pressure" or "inst" - see
                             _plot_one_temp_panel                                  [ str ]
       show               =  call plt.show() for each figure                        [ bool ]
 

@@ -36,10 +36,10 @@ Examples:
     parser.add_argument("--sensor", default="s01", help="CTD sensor to use (default: s01)")
     parser.add_argument("--min-press", type=float, default=800.0,
                          help="only fit stops deeper than this, in dbar (default: 800.0)")
-    parser.add_argument("--x-axis", choices=("pressure", "inst", "std"), default="pressure",
-                         help="what to plot the offset against: bl_press, the instrument's own "
-                              "temperature reading, or its per-stop uncertainty (default: pressure). "
-                              "Display only - never changes the fitted offset/threshold.")
+    parser.add_argument("--x-axis", choices=("pressure", "inst"), default="pressure",
+                         help="what to plot the offset against: bl_press, or the instrument's "
+                              "own temperature reading (default: pressure). Display only - "
+                              "never changes the fitted offset/threshold.")
     parser.add_argument("--out-dir", default=None, help="directory to save figures into")
     parser.add_argument("--grid", action="store_true", help="also save the combined grid overview figure")
     parser.add_argument("--show", action="store_true", help="display each figure interactively")

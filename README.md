@@ -49,12 +49,13 @@ appear on the scatter either; `temp`/`press` keep every stop on the
 scatter and only exclude the shallow ones from the fitted offset/threshold
 line, so you can still see them for context.
 
-`temp` also takes `--x-axis {pressure,inst,std}` to choose what the offset
-is plotted against (bl_press, the instrument's own temperature reading, or
-its per-stop uncertainty) - display only, it never changes the computed
-offset or verdict. `cond`'s x-axis is always the instrument's own
-conductivity reading, since that's the regression's actual independent
-variable, not just a plot choice.
+`temp` also takes `--x-axis {pressure,inst}` to choose what the offset is
+plotted against (bl_press, or the instrument's own temperature reading) -
+display only, it never changes the computed offset or verdict. `cond`'s
+x-axis is always the instrument's own conductivity reading, since that's
+the regression's actual independent variable, not just a plot choice.
+Offset-vs-uncertainty is a separate question, not an x-axis choice here -
+see `diagnostics.py` below.
 
 `--pre`/`--post` give the caldip year folders to compare (e.g. `2026_1` for
 the pre-deployment dip, `2026_2` for post-recovery) - give one alone for a
