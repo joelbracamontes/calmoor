@@ -13,7 +13,9 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from calmoor.cal_dates import get_sensor_cal_date
 from calmoor.fits import pooled_offset_plain
+from calmoor.mooring_config import clamp_notes, known_bad_serials
 from calmoor.registry import PRESS_GROUPS as GROUPS
 from calmoor.plotting import COLORS as _COLORS, SENSOR_STYLES as _SENSOR_STYLES, SENSOR_MARKERS as _SENSOR_MARKERS
 from calmoor.extract_stats import extract_mooring_stats
@@ -81,7 +83,7 @@ def _plot_one_press_panel(ax, sub, serial, min_press, title_suffix="", records=N
             records.append({"group": group, "serial": str(serial), "label": label, "dip": dip,
                              "sensor": sens, "offset": fit["offset"], "n": fit["n"]})
 
-    ax.text(0.02, 0.98, "\n".join(result_lines), transform=ax.transAxes,
+    ax.text(1.02, 0.98, "\n".join(result_lines), transform=ax.transAxes,
             fontsize=6.5, family="monospace", va="top", ha="left", zorder=4,
             bbox=dict(boxstyle="round,pad=0.35", fc="white", ec="gray", alpha=0.55))
 
@@ -91,7 +93,9 @@ def _plot_one_press_panel(ax, sub, serial, min_press, title_suffix="", records=N
         ax.axhline(-ref_line_dbar, color="dimgray", linestyle=":", linewidth=0.7, alpha=0.5)
     ax.set_xlabel("CTD pressure, ctd_press (dbar)")
     ax.set_ylabel("Pressure offset, inst - ctd (dbar)")
-    ax.set_title(f"serial {serial} ({label}){title_suffix}", fontsize=8)
+    # Only MicroCATs have a .xmlcon to read a sensor calibration date from.
+    cal_suffix = f" — inst P_cal: {get_sensor_cal_date('pressure', serial)}" if group.startswith("microcat") else ""
+    ax.set_title(f"serial {serial} ({label}){cal_suffix}{title_suffix}", fontsize=8)
 
 
 def _load_press_data(group_key, mooring_yaml_path, pre, post, sensor, exclude_serials):
@@ -118,8 +122,8 @@ def collect_records(group_key, mooring_yaml_path, pre=None, post=None, sensor=No
       post               =  year folder for the post-dip, or None        [ str or None ]
       sensor             =  which CTD sensor to use, or None for the
                             group's default                                [ str or None ]
-      exclude_serials     =  serials to drop, or None for the group's
-                            default                                          [ set/list or None ]
+      exclude_serials     =  serials to drop, or None for this mooring's
+                            own known_bad_serials()                            [ set/list or None ]
       min_press          =  only fit stops deeper than this (dbar)              [ float ]
 
     OUTPUT:
@@ -127,7 +131,8 @@ def collect_records(group_key, mooring_yaml_path, pre=None, post=None, sensor=No
     """
     cfg = GROUPS[group_key]
     sensor = cfg["sensor_default"] if sensor is None else sensor
-    exclude_serials = cfg["known_bad_serials"] if exclude_serials is None else exclude_serials
+    if exclude_serials is None:
+        exclude_serials = known_bad_serials(mooring_yaml_path, group=cfg["extract_group"])
     df = _load_press_data(group_key, mooring_yaml_path, pre, post, sensor, exclude_serials)
     if df.empty:
         return []
@@ -163,8 +168,8 @@ def plot_grid(group_key, mooring_yaml_path, pre=None, post=None, sensor=None,
       post               =  year folder for the post-dip, or None        [ str or None ]
       sensor             =  which CTD sensor, or None for the group's
                             default                                        [ str or None ]
-      exclude_serials     =  serials to drop, or None for the group's
-                            default                                          [ set/list or None ]
+      exclude_serials     =  serials to drop, or None for this mooring's
+                            own known_bad_serials()                            [ set/list or None ]
       min_press          =  only fit stops deeper than this (dbar)              [ float ]
       show               =  call plt.show() before returning                     [ bool ]
 
@@ -173,12 +178,14 @@ def plot_grid(group_key, mooring_yaml_path, pre=None, post=None, sensor=None,
     """
     cfg = GROUPS[group_key]
     sensor = cfg["sensor_default"] if sensor is None else sensor
-    exclude_serials = cfg["known_bad_serials"] if exclude_serials is None else exclude_serials
+    if exclude_serials is None:
+        exclude_serials = known_bad_serials(mooring_yaml_path, group=cfg["extract_group"])
     df = _load_press_data(group_key, mooring_yaml_path, pre, post, sensor, exclude_serials)
     if df.empty:
         print(f"No {cfg['title']} data found")
         return None
 
+    notes = clamp_notes(mooring_yaml_path, group=cfg["extract_group"])
     serials = df["serial"].unique()
     n = len(serials)
     ncols = 2
@@ -187,7 +194,7 @@ def plot_grid(group_key, mooring_yaml_path, pre=None, post=None, sensor=None,
     axes = np.atleast_1d(axes).flatten()
 
     for ax, serial in zip(axes, serials):
-        note = cfg.get("known_annotations", {}).get(str(serial).strip())
+        note = notes.get(str(serial).strip())
         suffix = f"  [{note}]" if note else ""
         _plot_one_press_panel(ax, df[df["serial"] == serial], serial, min_press, suffix,
                               ref_line_dbar=cfg["ref_line_dbar"])
@@ -215,8 +222,8 @@ def plot_individual(group_key, mooring_yaml_path, out_dir, pre=None, post=None,
       post               =  year folder for the post-dip, or None           [ str or None ]
       sensor             =  which CTD sensor, or None for the group's
                             default                                           [ str or None ]
-      exclude_serials     =  serials to drop, or None for the group's
-                            default                                             [ set/list or None ]
+      exclude_serials     =  serials to drop, or None for this mooring's
+                            own known_bad_serials()                               [ set/list or None ]
       min_press          =  only fit stops deeper than this (dbar)                [ float ]
       show               =  call plt.show() for each figure                        [ bool ]
 
@@ -225,7 +232,8 @@ def plot_individual(group_key, mooring_yaml_path, out_dir, pre=None, post=None,
     """
     cfg = GROUPS[group_key]
     sensor = cfg["sensor_default"] if sensor is None else sensor
-    exclude_serials = cfg["known_bad_serials"] if exclude_serials is None else exclude_serials
+    if exclude_serials is None:
+        exclude_serials = known_bad_serials(mooring_yaml_path, group=cfg["extract_group"])
     df = _load_press_data(group_key, mooring_yaml_path, pre, post, sensor, exclude_serials)
     if df.empty:
         print(f"No {cfg['title']} data found")
@@ -233,10 +241,11 @@ def plot_individual(group_key, mooring_yaml_path, out_dir, pre=None, post=None,
 
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
+    notes = clamp_notes(mooring_yaml_path, group=cfg["extract_group"])
     suptitle = _suptitle_text(cfg, mooring_yaml_path, min_press)
     saved = []
     for serial in df["serial"].unique():
-        note = cfg.get("known_annotations", {}).get(str(serial).strip())
+        note = notes.get(str(serial).strip())
         suffix = f"  [{note}]" if note else ""
         fig, ax = plt.subplots(figsize=(7, 5))
         _plot_one_press_panel(ax, df[df["serial"] == serial], serial, min_press, suffix,

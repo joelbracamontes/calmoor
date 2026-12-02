@@ -61,6 +61,37 @@ see `diagnostics.py` below.
 the pre-deployment dip, `2026_2` for post-recovery) - give one alone for a
 single dip, or both to compare pre vs post.
 
+## Instrument accuracy constants
+
+`cond`/`temp` compare each offset against these manufacturer- or
+measurement-based accuracy constants (`calmoor/registry.py`'s `ACC_TABLE`).
+Each one's full status and source:
+
+| Constant | Value | Status | Source |
+|---|---|---|---|
+| `microcat_cond_inst` | 0.003 mS/cm | VERIFIED | Sea-Bird SBE37 MicroCAT Initial Accuracy datasheet (0.0003 S/m) |
+| `ctd_cond_pre` | 0.00176 mS/cm | EMPIRICAL | residual std, pre-dip (MSM142 2026) bottle-vs-CTD comparison |
+| `ctd_cond_post` | 0.00135 mS/cm | EMPIRICAL | residual std, post-dip (Odon de Buen 2026) bottle-vs-CTD comparison |
+| `ctd_temp` | 0.001 degC | VERIFIED | Sea-Bird SBE3plus datasheet |
+| `microcat_temp_inst` | 0.002 degC | VERIFIED | Sea-Bird SBE37 MicroCAT datasheet |
+| `solo_temp_inst` | 0.002 degC | VERIFIED | RBR Ltd Instrument Guide RIG-008815revK, section 3.2 |
+| `trr_temp_inst` | 0.002 degC | ASSUMED | analogy to RBR Solo (same manufacturer/thermistor tech) - no official TR1050 datasheet found |
+
+`VERIFIED` = read directly off a cited manufacturer document. `EMPIRICAL` =
+derived from this cruise's own bottle/CTD comparison, not a spec sheet -
+re-derive before trusting it for a different year/cruise. `ASSUMED` =
+inferred by analogy, no direct source. The figures themselves only show the
+bare value now; this table is the place to check what backs it.
+
+## Per-serial known-bad / notes
+
+A clamp entry's `known_bad: true` excludes that serial from `cond`/`press`
+by default (same as passing `--exclude`), and a `note: "..."` string gets
+shown in `press`'s panel title. Both live in the mooring's own
+`.mooring.yaml` - never in `calmoor`'s own code - since they're facts about
+one physical unit on one mooring, not something a generic instrument-model
+constant like the accuracy table above should carry.
+
 ## Diagnostics
 
 ```

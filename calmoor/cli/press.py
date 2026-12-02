@@ -34,7 +34,8 @@ Examples:
     parser.add_argument("--post", default=None, help="year folder for the post-dip (give --pre and/or --post)")
     parser.add_argument("--sensor", default=None, help="CTD sensor to use (default: group's own default)")
     parser.add_argument("--exclude", default=None,
-                         help="comma-separated serials to drop (default: group's own known-bad list)")
+                         help="comma-separated serials to drop "
+                              "(default: this mooring's own known_bad: true clamp entries)")
     parser.add_argument("--min-press", type=float, default=800.0,
                          help="only fit stops deeper than this, in dbar (default: 800.0)")
     parser.add_argument("--out-dir", default=None, help="directory to save figures into")

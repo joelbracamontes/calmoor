@@ -11,6 +11,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from calmoor.cal_dates import get_sensor_cal_date
 from calmoor.fits import pooled_offset_with_threshold, fallback_std
 from calmoor.registry import ACC_TABLE, TEMP_GROUPS as GROUPS
 from calmoor.plotting import COLORS as _COLORS, SENSOR_MARKERS as _MARKERS
@@ -94,7 +95,9 @@ def _plot_one_temp_panel(ax, sub, serial, acc_inst, sensor, min_press, x_axis="p
     ax.axhline(0.0, color="k", linewidth=0.8)
     ax.set_xlabel(X_AXIS_LABELS[x_axis])
     ax.set_ylabel("Temperature offset, inst - ctd (deg C)")
-    ax.set_title(f"serial {serial} ({label}, {group})")
+    # Only MicroCATs have a .xmlcon to read a sensor calibration date from.
+    cal_suffix = f" — inst T_cal: {get_sensor_cal_date('temperature', serial)}" if group.startswith("microcat") else ""
+    ax.set_title(f"serial {serial} ({label}, {group}){cal_suffix}")
     ax.legend(fontsize=7, loc="upper left")
 
 
@@ -146,7 +149,7 @@ def collect_records(group_key, mooring_yaml_path, pre=None, post=None, sensor="s
 
 def _suptitle_text(cfg, acc_entry, mooring_yaml_path, min_press):
     return (f"{cfg['title']} temperature offset \u2014 {mooring_yaml_path.stem}\n"
-            f"acc_inst={acc_entry['value']:.3f} degC ({acc_entry['status']}: {acc_entry['source']}); "
+            f"acc_inst={acc_entry['value']:.3f} degC; "
             f"acc_ctd={ACC_CTD_TEMP:.3f} degC; fit on bl_press>{min_press:.0f} dbar")
 
 
