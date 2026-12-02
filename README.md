@@ -44,6 +44,38 @@ generated output never lives inside this repo.
 the pre-deployment dip, `2026_2` for post-recovery) - give one alone for a
 single dip, or both to compare pre vs post.
 
+## Checking instrument programming (before deployment)
+
+`calmoor check` verifies that a MicroCAT or Aquadopp was actually programmed
+the way the mooring setup or cal-dip protocol requires, straight from its
+capture/log file - before any `.mooring.yaml` exists (that file is only
+written after recovery).
+
+```
+calmoor check microcat raw/dsG1_1_2026/*.cap --context deployment
+calmoor check aquadopp dsK3/*.txt --context cal_dip
+calmoor check rbr --context deployment
+```
+
+`--context` is `deployment` or `cal_dip` - the two protocols disagree on
+some things (e.g. `SAMPLENUM=0` erases the instrument's logged data: a fresh
+deployment requires it, but sending it during a cal-dip on a still-deployed
+instrument would wipe the mooring's record).
+
+Results are grouped into one `.txt` table per mooring - by default, each
+file's containing directory (the normal case, since files are already laid
+out per mooring on disk). Use `--group-by yaml` instead to group by looking
+up each file's serial number in `calmoor/yamls/*.mooring.yaml`, for
+re-checking an already-recovered mission.
+
+`--build-yaml` (only with the default directory grouping) also writes a
+minimal scaffold `.mooring.yaml` (serial + instrument only) per group to
+`calmoor-work/yaml_drafts/`, useful as a starting point for the real yaml -
+it never writes into `calmoor/yamls/` itself.
+
+RBR soloT has no capture file at all - the protocol relies on a screenshot
+instead, so `calmoor check rbr` just reports that explicitly.
+
 ## Diagnostics
 
 `calmoor/diagnostics.py` isn't wired into the `calmoor` command yet - run it
