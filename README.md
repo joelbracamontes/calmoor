@@ -91,7 +91,11 @@ instrument's own reading would partly test the bias against itself) and
 flags a real temperature-dependent slope using the same `coef_significance`
 test. This is a model-validity question - is a flat offset even right for
 this instrument - separate from the existing offset-vs-threshold verdict,
-which is unaffected either way. Most groups don't need it (MicroCAT, and the
+which is unaffected either way. Turning it on also forces the plot's x-axis
+to `ctd_temp`, overriding `--x-axis` - the scatter always matches what the
+slope test is actually fit against, so the visual and the statistic can't
+diverge (saved files get a `_tdep` suffix instead of the usual `--x-axis`
+one). Most groups don't need it (MicroCAT, and the
 newer Solo 240xxx batch, are confirmed flat); turn it on for TR1050 and the
 old Solo 101xxx batch, which have a real, cross-cruise-confirmed
 temperature-dependent gain. Because per-mooring sample sizes are small
