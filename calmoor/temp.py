@@ -37,6 +37,7 @@ X_AXIS_COLUMNS = {"pressure": "bl_press", "inst": "inst_temp"}
 X_AXIS_LABELS = {
     "pressure": "Bottle stop pressure P (dbar)",
     "inst": "Instrument temperature, inst_temp (deg C)",
+    "ctd_temp": "Reference CTD temperature, ctd_temp (deg C)",
 }
 
 
@@ -54,7 +55,10 @@ def _plot_one_temp_panel(ax, sub, serial, acc_inst, sensor, min_press, x_axis="p
       min_press  =  only fit stops deeper than this (dbar) - always by
                     real pressure, regardless of x_axis                      [ float ]
       x_axis     =  "pressure" or "inst" - which column to scatter the
-                    offset against                                           [ str ]
+                    offset against; ignored (forced to ctd_temp) when
+                    check_t_dependence is True, so the plot always shows
+                    the same variable the slope test is actually fit
+                    against                                                  [ str ]
       records    =  if given, tidy-format rows are appended to it for
                     CSV export                                               [ list or None ]
       check_t_dependence  =  also fit diff = a + c*ctd_temp and flag a real
@@ -72,22 +76,22 @@ def _plot_one_temp_panel(ax, sub, serial, acc_inst, sensor, min_press, x_axis="p
     """
     group = sub["group"].iloc[0]
     label = sub["label"].iloc[0]
-    x_col = X_AXIS_COLUMNS[x_axis]
+    x_col = "ctd_temp" if check_t_dependence else X_AXIS_COLUMNS[x_axis]
 
     for dip, grp in sub.groupby("dip"):
         diff = grp["temp_diff_paired"].to_numpy(dtype=float)
         std = grp["temp_std_paired"].to_numpy(dtype=float)
         press = grp["bl_press"].to_numpy(dtype=float)
         x = grp[x_col].to_numpy(dtype=float)
-        ctd_temp = grp["ctd_temp"].to_numpy(dtype=float) if check_t_dependence else None
         # A missing per-stop std (e.g. a cruise/year where it wasn't computed) falls back to
         # acc_inst rather than dropping the row.
         valid = ~np.isnan(diff)
         if valid.sum() < 2:
             continue
         diff, std, press, x = diff[valid], fallback_std(std[valid], acc_inst), press[valid], x[valid]
-        if check_t_dependence:
-            ctd_temp = ctd_temp[valid]
+        # check_t_dependence forces x_col to ctd_temp above, so x IS the regressor the
+        # slope test needs - no separate column pull required.
+        ctd_temp = x
 
         ax.scatter(x, diff, color=_COLORS[dip], marker=_MARKERS.get(sensor, "o"),
                    alpha=0.7, label=dip)
@@ -142,7 +146,7 @@ def _plot_one_temp_panel(ax, sub, serial, acc_inst, sensor, min_press, x_axis="p
             records.append(record)
 
     ax.axhline(0.0, color="k", linewidth=0.8)
-    ax.set_xlabel(X_AXIS_LABELS[x_axis])
+    ax.set_xlabel(X_AXIS_LABELS["ctd_temp"] if check_t_dependence else X_AXIS_LABELS[x_axis])
     ax.set_ylabel("Temperature offset, inst - ctd (deg C)")
     # Only MicroCATs have a .xmlcon to read a sensor calibration date from.
     cal_suffix = f" — inst T_cal: {get_sensor_cal_date('temperature', serial)}" if group.startswith("microcat") else ""
@@ -282,7 +286,10 @@ def plot_individual(group_key, mooring_yaml_path, out_dir, pre=None, post=None,
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     suptitle = _suptitle_text(cfg, acc_entry, mooring_yaml_path, min_press)
-    suffix = "" if x_axis == "pressure" else f"_x{x_axis}"
+    if check_t_dependence:
+        suffix = "_tdep"  # x-axis is forced to ctd_temp - name the file accordingly
+    else:
+        suffix = "" if x_axis == "pressure" else f"_x{x_axis}"
     saved = []
     for serial in df["serial"].unique():
         fig, ax = plt.subplots(figsize=(7, 5))
