@@ -14,12 +14,13 @@ def _panel(sub, min_press=800.0):
     return records
 
 
-def _rows(dip, sensor, press_list, diff_list, std_list):
+def _rows(dip, sensor, press_list, diff_list, std_list, n_matched=None):
     n = len(press_list)
     return pd.DataFrame({
         "group": ["microcat"] * n, "label": ["SM"] * n, "dip": [dip] * n,
         "sensor": [sensor] * n, "ctd_press": press_list,
         "press_diff_paired": diff_list, "press_std_paired": std_list,
+        "press_n_matched": n_matched if n_matched is not None else [float("nan")] * n,
     })
 
 

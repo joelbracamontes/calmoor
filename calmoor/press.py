@@ -71,6 +71,7 @@ def _plot_one_press_panel(ax, sub, serial, min_press, title_suffix="", records=N
         press = g["ctd_press"].to_numpy(dtype=float)
         diff = g["press_diff_paired"].to_numpy(dtype=float)
         std = g["press_std_paired"].to_numpy(dtype=float)
+        n_matched = g["press_n_matched"].to_numpy(dtype=float)
         fit_mask = press > min_press
         used_fallback = False
         if fit_mask.sum() < 2:
@@ -79,7 +80,7 @@ def _plot_one_press_panel(ax, sub, serial, min_press, title_suffix="", records=N
                 continue
             fit_mask = np.ones(len(diff), dtype=bool)
             used_fallback = True
-        fit = pooled_offset_plain(diff[fit_mask], std[fit_mask])
+        fit = pooled_offset_plain(diff[fit_mask], std[fit_mask], n_matched=n_matched[fit_mask])
         dominated = fit["n_eff"] < N_EFF_FLAG_THRESHOLD
 
         color = _COLORS[dip]
@@ -118,7 +119,7 @@ def _load_press_data(group_key, mooring_yaml_path, pre, post, sensor, exclude_se
     cfg = GROUPS[group_key]
     df = extract_mooring_stats(
         mooring_yaml_path, group=cfg["extract_group"], pre=pre, post=post, sensor=sensor,
-        only=["press_diff_paired", "press_std_paired", "ctd_press"],
+        only=["press_diff_paired", "press_std_paired", "press_n_matched", "ctd_press"],
     )
     df = df.dropna(subset=["press_diff_paired", "press_std_paired", "ctd_press"])
     df = df[~df["serial"].astype(str).isin(exclude_serials)]

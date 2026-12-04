@@ -14,7 +14,7 @@ from matplotlib.lines import Line2D
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from calmoor.cal_dates import get_sensor_cal_date
-from calmoor.fits import weighted_linear_fit, gain_only_fit, fallback_std, coef_significance
+from calmoor.fits import weighted_linear_fit, gain_only_fit, fallback_std, coef_significance, n_weights
 from calmoor.mooring_config import known_bad_serials
 from calmoor.registry import ACC_TABLE
 from calmoor.plotting import COLORS as _COLORS, SENSOR_STYLES as _SENSOR_STYLES, SENSOR_MARKERS as _SENSOR_MARKERS
@@ -84,7 +84,8 @@ def _load_cond_data(mooring_yaml_path, pre, post, exclude_serials, min_press, ma
 
     df = extract_mooring_stats(
         mooring_yaml_path, group="microcat", pre=pre, post=post, sensor="both",
-        only=["cond_diff", "cond_std", "ctd_cond", "bl_press", "inst_cond", "inst_temp", "inst_press"],
+        only=["cond_diff", "cond_std", "cond_n_matched", "ctd_cond", "bl_press",
+              "inst_cond", "inst_temp", "inst_press"],
     )
     # cond_std is NOT in this subset - a missing per-stop uncertainty falls back to the
     # instrument's accuracy constant (see fallback_std) rather than dropping the row.
@@ -131,6 +132,7 @@ def _plot_one_microcat_cond_panel(ax, sub, serial, records=None):
         y = g["cond_diff"].to_numpy(dtype=float)
         ctd = g["ctd_cond"].to_numpy(dtype=float)
         std = fallback_std(g["cond_std"].to_numpy(dtype=float), ACC_INST_COND)
+        n_matched = g["cond_n_matched"].to_numpy(dtype=float)
 
         n_unique = len(np.unique(np.round(x, 4)))
         if n_unique < 4:
@@ -141,7 +143,7 @@ def _plot_one_microcat_cond_panel(ax, sub, serial, records=None):
         style = _SENSOR_STYLES[sensor]
         acc = ACC_QUAD[dip]
 
-        w = 1.0 / std ** 2
+        w = n_weights(std, n_matched)
         m_offset, b, se_m, se_b = weighted_linear_fit(x, y, w)
         m_direct = 1 - m_offset   # regressor is inst_cond here, not ctd_cond
         rss_gainoffset = float(np.sum(w * (y - (m_offset * x + b)) ** 2))

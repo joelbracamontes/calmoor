@@ -17,12 +17,13 @@ def _panel(sub, acc_inst=0.002, min_press=800.0, check_t_dependence=False):
     return records
 
 
-def _rows(dip, press_list, diff_list, std_list, inst_temp=None, ctd_temp=None):
+def _rows(dip, press_list, diff_list, std_list, inst_temp=None, ctd_temp=None, n_matched=None):
     n = len(press_list)
     return pd.DataFrame({
         "group": ["microcat"] * n, "label": ["SM"] * n, "dip": [dip] * n,
         "bl_press": press_list, "temp_diff_paired": diff_list,
         "temp_std_paired": std_list,
+        "temp_n_matched": n_matched if n_matched is not None else [float("nan")] * n,
         "inst_temp": inst_temp if inst_temp is not None else [4.0] * n,
         "ctd_temp": ctd_temp if ctd_temp is not None else [4.0] * n,
     })
