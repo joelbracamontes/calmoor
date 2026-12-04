@@ -20,6 +20,10 @@ from calmoor.paths import YAMLS_DIR, OUTPUTS_DIR
 
 ACC_CTD_TEMP = ACC_TABLE["ctd_temp"]["value"]
 
+#: Below this, a pooled fit is flagged as effectively dominated by one stop
+#: (Kish's n_eff, calmoor.fits.effective_n) even though several rows went in.
+N_EFF_FLAG_THRESHOLD = 1.5
+
 _DEMO_MOORING = YAMLS_DIR / "dsG2_1_2026.mooring.yaml"
 
 # x-axis is a display choice only - the pooled offset/threshold never depends on x, so
@@ -71,16 +75,26 @@ def _plot_one_temp_panel(ax, sub, serial, acc_inst, sensor, min_press, x_axis="p
                    alpha=0.7, label=dip)
 
         fit_mask = press > min_press
+        used_fallback = False
         if fit_mask.sum() < 2:
-            continue
+            if len(diff) < 2:
+                continue
+            fit_mask = np.ones(len(diff), dtype=bool)
+            used_fallback = True
         fit = pooled_offset_with_threshold(diff[fit_mask], std[fit_mask], ACC_CTD_TEMP, acc_inst)
         verdict = "CORRECT" if abs(fit["offset"]) > fit["threshold"] else "No"
+        dominated = fit["n_eff"] < N_EFF_FLAG_THRESHOLD
 
         ax.axhline(fit["offset"], color=_COLORS[dip], linewidth=2)
         ax.axhline(fit["threshold"], color=_COLORS[dip], linewidth=1, linestyle="--")
         ax.axhline(-fit["threshold"], color=_COLORS[dip], linewidth=1, linestyle="--")
+        flags = ""
+        if used_fallback:
+            flags += " [<2 stops past min_press, using all]"
+        if dominated:
+            flags += f" [n_eff={fit['n_eff']:.1f}, dominated by 1 stop]"
         ax.annotate(
-            f"{dip}: {fit['offset']:+.4f}  (\u00b1{fit['threshold']:.4f})  [{verdict}]",
+            f"{dip}: {fit['offset']:+.4f}  (\u00b1{fit['threshold']:.4f})  [{verdict}]{flags}",
             xy=(1.02, fit["offset"]), xycoords=("axes fraction", "data"),
             fontsize=7, color=_COLORS[dip], va="center",
         )
@@ -89,7 +103,8 @@ def _plot_one_temp_panel(ax, sub, serial, acc_inst, sensor, min_press, x_axis="p
             records.append({
                 "group": group, "serial": str(serial), "label": label, "dip": dip,
                 "sensor": sensor, "offset": fit["offset"], "threshold": fit["threshold"],
-                "verdict": verdict, "n": fit["n"],
+                "verdict": verdict, "n": fit["n"], "n_eff": fit["n_eff"],
+                "used_fallback": used_fallback, "dominated_by_one_stop": dominated,
             })
 
     ax.axhline(0.0, color="k", linewidth=0.8)

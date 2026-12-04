@@ -86,6 +86,24 @@ def gain_only_fit(inst, ctd, w):
     return m, rss
 
 
+def effective_n(w):
+    """Kish's effective sample size for a set of weights (Kish 1965, Survey
+    Sampling): how many equal-weight points would reduce variance by the same
+    factor as these unequal ones. Equal weights give n_eff == n; one dominant
+    weight collapses n_eff towards 1 regardless of how many points there are.
+
+    INPUT:
+      w  =  per-point weight                                  [ array-like of float ]
+
+    OUTPUT:
+      n_eff  =  (sum(w))^2 / sum(w^2)                           [ float ]
+    """
+    w = np.asarray(w, dtype=float)
+    if len(w) == 0:
+        return float("nan")
+    return float(np.sum(w) ** 2 / np.sum(w ** 2))
+
+
 def pooled_offset_with_threshold(diff, std, acc_ctd, acc_inst):
     """Inverse-variance-weighted mean offset, plus a combined-accuracy
     threshold (quadrature of acc_ctd, acc_inst, and the fit's own SE).
@@ -97,18 +115,18 @@ def pooled_offset_with_threshold(diff, std, acc_ctd, acc_inst):
       acc_inst =  moored instrument's accuracy constant          [ float ]
 
     OUTPUT:
-      dict with "offset", "threshold", "n"                     [ dict ]
+      dict with "offset", "threshold", "n", "n_eff"             [ dict ]
     """
     diff = np.asarray(diff, dtype=float)
     std = np.asarray(std, dtype=float)
     n = len(diff)
     if n == 0:
-        return {"offset": float("nan"), "threshold": float("nan"), "n": 0}
+        return {"offset": float("nan"), "threshold": float("nan"), "n": 0, "n_eff": float("nan")}
     w = 1.0 / std ** 2
     offset = float(np.sum(w * diff) / np.sum(w))
     se = float(np.sqrt(1.0 / np.sum(w)))
     threshold = float(np.sqrt(acc_ctd ** 2 + acc_inst ** 2 + se ** 2))
-    return {"offset": offset, "threshold": threshold, "n": n}
+    return {"offset": offset, "threshold": threshold, "n": n, "n_eff": effective_n(w)}
 
 
 def pooled_offset_plain(diff, std):
@@ -120,13 +138,13 @@ def pooled_offset_plain(diff, std):
       std   =  per-stop uncertainty, same length as diff        [ array-like of float ]
 
     OUTPUT:
-      dict with "offset", "n"                                  [ dict ]
+      dict with "offset", "n", "n_eff"                          [ dict ]
     """
     diff = np.asarray(diff, dtype=float)
     std = np.asarray(std, dtype=float)
     n = len(diff)
     if n == 0:
-        return {"offset": float("nan"), "n": 0}
+        return {"offset": float("nan"), "n": 0, "n_eff": float("nan")}
     w = 1.0 / std ** 2
     offset = float(np.sum(w * diff) / np.sum(w))
-    return {"offset": offset, "n": n}
+    return {"offset": offset, "n": n, "n_eff": effective_n(w)}
