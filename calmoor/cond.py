@@ -14,7 +14,7 @@ from matplotlib.lines import Line2D
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from calmoor.cal_dates import get_sensor_cal_date
-from calmoor.fits import weighted_linear_fit, gain_only_fit, fallback_std
+from calmoor.fits import weighted_linear_fit, gain_only_fit, fallback_std, coef_significance
 from calmoor.mooring_config import known_bad_serials
 from calmoor.registry import ACC_TABLE
 from calmoor.plotting import COLORS as _COLORS, SENSOR_STYLES as _SENSOR_STYLES, SENSOR_MARKERS as _SENSOR_MARKERS
@@ -150,7 +150,8 @@ def _plot_one_microcat_cond_panel(ax, sub, serial, records=None):
         # must not be combined with this fit's b/c.
         m_gainonly, rss_gainonly = gain_only_fit(x, ctd, w)
 
-        verdict = "SIG" if abs(b) > max(acc, 2 * se_b) else "NS"
+        sig = coef_significance(b, se_b, n=len(x), n_params=2)
+        verdict = "SIG" if abs(b) > max(acc, sig["t_crit"] * se_b) else "NS"
 
         n_missing_press = int(g["inst_press"].isna().sum())
         press_marker = "  [recomputed*]" if n_missing_press > 0 else ""
@@ -160,7 +161,8 @@ def _plot_one_microcat_cond_panel(ax, sub, serial, records=None):
         ax.plot(x_line, (1 - m_gainonly) * x_line, color=color, linestyle=style,
                 linewidth=1.0, alpha=0.5, zorder=2)
         result_lines.append(
-            f"{dip}/{sensor}: diff={m_offset:+.5f}·x{b:+.4f}  (m_direct={m_direct:.5f})  [{verdict}]{press_marker}"
+            f"{dip}/{sensor}: diff={m_offset:+.5f}·x{b:+.4f}  (m_direct={m_direct:.5f})  "
+            f"[{verdict}, t_crit={sig['t_crit']:.2f} @n={len(x)}]{press_marker}"
         )
         result_lines.append(
             f"    m={m_gainonly:.6f}  RSS(m)={rss_gainonly:.5f}  |  RSS(m+b)={rss_gainoffset:.5f}"
@@ -174,6 +176,7 @@ def _plot_one_microcat_cond_panel(ax, sub, serial, records=None):
                 "sensor": sensor, "inst_cal_date": cal_date,
                 "n": len(x), "n_press_recomputed": n_missing_press,
                 "m_offset": m_offset, "b_offset": b, "se_b": se_b, "m_direct": m_direct,
+                "t_crit": sig["t_crit"],
                 "verdict": verdict, "m_gainonly": m_gainonly, "rss_gainonly": rss_gainonly,
                 "rss_gainoffset": rss_gainoffset,
                 "acc_inst_value": ACC_INST_COND,

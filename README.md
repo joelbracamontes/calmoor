@@ -11,6 +11,7 @@ temperature, and pressure.
 - pandas
 - matplotlib
 - pyyaml
+- scipy (Student's t critical value in `fits.coef_significance`)
 
 ## Input data
 
@@ -71,6 +72,33 @@ dominates the pool, `n_eff` collapses towards 1 even if `n` is larger, and
 the plot/CSV flags it as dominated by one stop (`dominated_by_one_stop`,
 threshold `N_EFF_FLAG_THRESHOLD` in `temp.py`/`press.py`). A high `n` is not
 by itself evidence of a robust, multi-stop result - check `n_eff` too.
+
+`cond`'s SIG/NS verdict (is the fitted intercept a real offset beyond gain)
+uses the correct Student's t critical value for the fit's actual degrees of
+freedom (`fits.coef_significance`), not a fixed "2 SE" large-sample
+shortcut. At cond's real per-dip sample sizes (commonly 4-5 stops), the
+correct critical value is 3.18-4.30, not 2 - the old shortcut called some
+offsets "SIG" that a properly-sized test does not. This is the same
+underlying nested-F-test idea already used for the offset-vs-gain-only
+comparison (see `weighted_linear_fit`'s docstring, F = t^2 for one added
+parameter) - only the critical value changed, not the test itself or what
+`b` means (Sea-Bird App Note 31's own "offset", the fitted value at zero
+conductivity).
+
+`temp` also takes `--check-t-dependence`, off by default: fits the offset
+against `ctd_temp` (not `inst_temp` - testing the bias against the
+instrument's own reading would partly test the bias against itself) and
+flags a real temperature-dependent slope using the same `coef_significance`
+test. This is a model-validity question - is a flat offset even right for
+this instrument - separate from the existing offset-vs-threshold verdict,
+which is unaffected either way. Most groups don't need it (MicroCAT, and the
+newer Solo 240xxx batch, are confirmed flat); turn it on for TR1050 and the
+old Solo 101xxx batch, which have a real, cross-cruise-confirmed
+temperature-dependent gain. Because per-mooring sample sizes are small
+(2-9 stops per dip), this flag can easily miss a real effect that's only
+clearly significant once pooled across many casts - a dip that doesn't
+trigger it is not proof the instrument is actually flat, just that this one
+mooring's data didn't clear a properly strict bar on its own.
 
 ## Checking instrument programming (before deployment)
 

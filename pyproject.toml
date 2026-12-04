@@ -16,6 +16,7 @@ dependencies = [
   "pandas",
   "matplotlib",
   "pyyaml",
+  "scipy",
 ]
 
 [project.scripts]

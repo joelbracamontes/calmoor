@@ -11,6 +11,7 @@ with no threshold or verdict. They represent different models and should not
 share a name.
 """
 import numpy as np
+from scipy.stats import t as _t_dist
 
 
 def fallback_std(std, acc):
@@ -64,6 +65,43 @@ def weighted_linear_fit(x, y, w):
     cov = sigma2 * np.linalg.inv(A)
     se_m, se_b = np.sqrt(cov[0, 0]), np.sqrt(cov[1, 1])
     return m_offset, b, se_m, se_b
+
+
+def coef_significance(coef, se_coef, n, n_params=2, alpha=0.05):
+    """Is a fitted coefficient (an intercept, or a slope) distinguishable from zero,
+    using the real t-critical value for this fit's actual degrees of freedom
+    (n - n_params) - not a fixed, large-sample-only "2 SE" stand-in.
+
+    For exactly one added parameter, the nested F-test of a richer model against a
+    simpler one reduces exactly to this two-sided t-test on that one parameter
+    (F = t^2 - see weighted_linear_fit's docstring), so this is the nested F-test,
+    done as the hand-checkable t-statistic rather than an opaque F-distribution call.
+    scipy.stats.t.ppf(1 - alpha/2, dof) returns the same two-sided Student's t
+    critical value a printed t-table would give for that dof - looked up by formula
+    instead of by hand, not a different or additional assumption.
+
+    At small n this matters: the "2" shortcut is only correct as dof -> infinity
+    (true value ~1.96); at dof=2 it is 4.30, at dof=3 it is 3.18 - using the flat
+    "2" at these real sample sizes makes a significance test too easy to pass,
+    exactly where an added free parameter is most likely to reduce the residual
+    sum of squares by chance alone, not because the effect is real.
+
+    INPUT:
+      coef      =  the fitted coefficient to test                 [ float ]
+      se_coef   =  that coefficient's own standard error             [ float ]
+      n         =  number of data points the fit used                 [ int ]
+      n_params  =  number of fitted parameters (2 for an
+                  intercept+slope fit)                                  [ int ]
+      alpha     =  two-sided significance level                          [ float ]
+
+    OUTPUT:
+      dict with "t_crit", "significant"                           [ dict ]
+    """
+    dof = n - n_params
+    if dof < 1 or not np.isfinite(se_coef) or se_coef == 0:
+        return {"t_crit": float("nan"), "significant": False}
+    t_crit = float(_t_dist.ppf(1 - alpha / 2, dof))
+    return {"t_crit": t_crit, "significant": bool(abs(coef) > t_crit * se_coef)}
 
 
 def gain_only_fit(inst, ctd, w):
