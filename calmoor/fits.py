@@ -142,15 +142,41 @@ def effective_n(w):
     return float(np.sum(w) ** 2 / np.sum(w ** 2))
 
 
-def pooled_offset_with_threshold(diff, std, acc_ctd, acc_inst):
+def n_weights(std, n_matched):
+    """Return 1/std^2, or n_matched/std^2 when n_matched is given - std here is the raw
+    per-sample std within a stop, not yet an SE of that stop's mean (Var(mean) = std^2/n),
+    so the correct inverse-variance weight needs n_matched; a missing (NaN) n_matched entry
+    falls back to treating that stop as n_matched=1, matching the old (pre-n_matched) weight
+    rather than dropping the stop.
+
+    INPUT:
+      std        =  per-stop raw std                              [ np.ndarray of float ]
+      n_matched  =  per-stop sample count backing that std, or
+                    None to weight by 1/std^2 only                 [ array-like of float or None ]
+
+    OUTPUT:
+      w  =  per-stop weight, same length as std                     [ np.ndarray of float ]
+    """
+    if n_matched is None:
+        n_matched = np.ones_like(std)
+    else:
+        n_matched = np.asarray(n_matched, dtype=float)
+        n_matched = np.where(np.isnan(n_matched), 1.0, n_matched)
+    return n_matched / std ** 2
+
+
+def pooled_offset_with_threshold(diff, std, acc_ctd, acc_inst, n_matched=None):
     """Inverse-variance-weighted mean offset, plus a combined-accuracy
     threshold (quadrature of acc_ctd, acc_inst, and the fit's own SE).
 
     INPUT:
-      diff     =  per-stop offset (inst - ctd)                [ array-like of float ]
-      std      =  per-stop uncertainty, same length as diff    [ array-like of float ]
-      acc_ctd  =  reference instrument's accuracy constant      [ float ]
-      acc_inst =  moored instrument's accuracy constant          [ float ]
+      diff       =  per-stop offset (inst - ctd)                [ array-like of float ]
+      std        =  per-stop uncertainty, same length as diff    [ array-like of float ]
+      acc_ctd    =  reference instrument's accuracy constant      [ float ]
+      acc_inst   =  moored instrument's accuracy constant          [ float ]
+      n_matched  =  per-stop sample count backing std (see
+                    _n_weights), or None to weight by 1/std^2
+                    only                                             [ array-like of float or None ]
 
     OUTPUT:
       dict with "offset", "threshold", "n", "n_eff"             [ dict ]
@@ -160,20 +186,22 @@ def pooled_offset_with_threshold(diff, std, acc_ctd, acc_inst):
     n = len(diff)
     if n == 0:
         return {"offset": float("nan"), "threshold": float("nan"), "n": 0, "n_eff": float("nan")}
-    w = 1.0 / std ** 2
+    w = n_weights(std, n_matched)
     offset = float(np.sum(w * diff) / np.sum(w))
     se = float(np.sqrt(1.0 / np.sum(w)))
     threshold = float(np.sqrt(acc_ctd ** 2 + acc_inst ** 2 + se ** 2))
     return {"offset": offset, "threshold": threshold, "n": n, "n_eff": effective_n(w)}
 
 
-def pooled_offset_plain(diff, std):
+def pooled_offset_plain(diff, std, n_matched=None):
     """Inverse-variance-weighted mean offset - just the number, with no
     accuracy comparison or verdict.
 
     INPUT:
-      diff  =  per-stop offset (inst - ctd)                   [ array-like of float ]
-      std   =  per-stop uncertainty, same length as diff        [ array-like of float ]
+      diff       =  per-stop offset (inst - ctd)                   [ array-like of float ]
+      std        =  per-stop uncertainty, same length as diff        [ array-like of float ]
+      n_matched  =  per-stop sample count backing std (see
+                    _n_weights), or None to weight by 1/std^2 only     [ array-like of float or None ]
 
     OUTPUT:
       dict with "offset", "n", "n_eff"                          [ dict ]
@@ -183,6 +211,6 @@ def pooled_offset_plain(diff, std):
     n = len(diff)
     if n == 0:
         return {"offset": float("nan"), "n": 0, "n_eff": float("nan")}
-    w = 1.0 / std ** 2
+    w = n_weights(std, n_matched)
     offset = float(np.sum(w * diff) / np.sum(w))
     return {"offset": offset, "n": n, "n_eff": effective_n(w)}

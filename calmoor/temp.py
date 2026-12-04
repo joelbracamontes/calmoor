@@ -81,6 +81,7 @@ def _plot_one_temp_panel(ax, sub, serial, acc_inst, sensor, min_press, x_axis="p
     for dip, grp in sub.groupby("dip"):
         diff = grp["temp_diff_paired"].to_numpy(dtype=float)
         std = grp["temp_std_paired"].to_numpy(dtype=float)
+        n_matched = grp["temp_n_matched"].to_numpy(dtype=float)
         press = grp["bl_press"].to_numpy(dtype=float)
         x = grp[x_col].to_numpy(dtype=float)
         # A missing per-stop std (e.g. a cruise/year where it wasn't computed) falls back to
@@ -88,7 +89,9 @@ def _plot_one_temp_panel(ax, sub, serial, acc_inst, sensor, min_press, x_axis="p
         valid = ~np.isnan(diff)
         if valid.sum() < 2:
             continue
-        diff, std, press, x = diff[valid], fallback_std(std[valid], acc_inst), press[valid], x[valid]
+        diff, std, n_matched, press, x = (
+            diff[valid], fallback_std(std[valid], acc_inst), n_matched[valid], press[valid], x[valid]
+        )
         # check_t_dependence forces x_col to ctd_temp above, so x IS the regressor the
         # slope test needs - no separate column pull required.
         ctd_temp = x
@@ -103,7 +106,8 @@ def _plot_one_temp_panel(ax, sub, serial, acc_inst, sensor, min_press, x_axis="p
                 continue
             fit_mask = np.ones(len(diff), dtype=bool)
             used_fallback = True
-        fit = pooled_offset_with_threshold(diff[fit_mask], std[fit_mask], ACC_CTD_TEMP, acc_inst)
+        fit = pooled_offset_with_threshold(diff[fit_mask], std[fit_mask], ACC_CTD_TEMP, acc_inst,
+                                            n_matched=n_matched[fit_mask])
         verdict = "CORRECT" if abs(fit["offset"]) > fit["threshold"] else "No"
         dominated = fit["n_eff"] < N_EFF_FLAG_THRESHOLD
 
@@ -158,7 +162,7 @@ def _load_temp_data(group_key, mooring_yaml_path, pre, post, sensor):
     cfg = GROUPS[group_key]
     return extract_mooring_stats(
         mooring_yaml_path, group=cfg["extract_group"], pre=pre, post=post, sensor=sensor,
-        only=["temp_diff_paired", "temp_std_paired", "inst_temp", "ctd_temp"],
+        only=["temp_diff_paired", "temp_std_paired", "temp_n_matched", "inst_temp", "ctd_temp"],
     )
 
 
