@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 
 from calmoor.fits import (
+    effective_n,
     fallback_std,
     gain_only_fit,
     pooled_offset_plain,
@@ -41,6 +42,43 @@ def test_pooled_offset_with_threshold_is_quadrature_sum():
     se = np.sqrt(1.0 / 1.25)
     expected = np.sqrt(0.01**2 + 0.02**2 + se**2)
     assert full["threshold"] == pytest.approx(expected)
+
+
+def test_effective_n_equal_weights_matches_count():
+    assert effective_n([2.0, 2.0, 2.0, 2.0]) == pytest.approx(4.0)
+
+
+def test_effective_n_one_dominant_weight_collapses_towards_one():
+    # one weight 1000x the others: pool behaves like ~1 independent point
+    # despite n=4 rows going in.
+    n_eff = effective_n([1000.0, 1.0, 1.0, 1.0])
+    assert n_eff == pytest.approx(1.0, abs=0.01)
+
+
+def test_effective_n_never_exceeds_n():
+    for w in ([1.0], [1.0, 2.0, 3.0], [5.0, 5.0, 0.001]):
+        assert effective_n(w) <= len(w) + 1e-9
+
+
+def test_effective_n_empty_input_is_nan():
+    assert np.isnan(effective_n([]))
+
+
+def test_pooled_offset_plain_reports_n_eff():
+    result = pooled_offset_plain(diff=[1.0, 2.0, 3.0], std=[1.0, 1.0, 1.0])
+    assert result["n_eff"] == pytest.approx(3.0)
+
+
+def test_pooled_offset_with_threshold_reports_degraded_n_eff_for_lopsided_std():
+    # one stop far more precise than the other two: n_eff should sit well
+    # below the nominal n=3, matching the real dsG2 13890/pre case this was
+    # modeled on (nominal n=5, n_eff ~1.2).
+    result = pooled_offset_with_threshold(
+        diff=[0.0057, -0.0022, -0.0042], std=[0.0004, 0.00012, 0.00125],
+        acc_ctd=0.001, acc_inst=0.002,
+    )
+    assert result["n_eff"] < 2.0
+    assert result["n"] == 3
 
 
 def test_gain_only_fit_recovers_exact_gain():

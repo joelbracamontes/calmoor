@@ -15,6 +15,10 @@ from matplotlib.lines import Line2D
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from calmoor.cal_dates import get_sensor_cal_date
 from calmoor.fits import pooled_offset_plain
+
+#: Below this, a pooled fit is flagged as effectively dominated by one stop
+#: (Kish's n_eff, calmoor.fits.effective_n) even though several rows went in.
+N_EFF_FLAG_THRESHOLD = 1.5
 from calmoor.mooring_config import clamp_notes, known_bad_serials
 from calmoor.registry import PRESS_GROUPS as GROUPS
 from calmoor.plotting import COLORS as _COLORS, SENSOR_STYLES as _SENSOR_STYLES, SENSOR_MARKERS as _SENSOR_MARKERS
@@ -68,20 +72,32 @@ def _plot_one_press_panel(ax, sub, serial, min_press, title_suffix="", records=N
         diff = g["press_diff_paired"].to_numpy(dtype=float)
         std = g["press_std_paired"].to_numpy(dtype=float)
         fit_mask = press > min_press
+        used_fallback = False
         if fit_mask.sum() < 2:
-            result_lines.append(f"{dip}/{sens}: n<2 deep stops, skipped")
-            continue
+            if len(diff) < 2:
+                result_lines.append(f"{dip}/{sens}: n<2 stops at all, skipped")
+                continue
+            fit_mask = np.ones(len(diff), dtype=bool)
+            used_fallback = True
         fit = pooled_offset_plain(diff[fit_mask], std[fit_mask])
+        dominated = fit["n_eff"] < N_EFF_FLAG_THRESHOLD
 
         color = _COLORS[dip]
         style = _SENSOR_STYLES.get(sens, "-")
         ax.axhline(fit["offset"], color=color, linestyle=style, linewidth=1.6)
 
-        result_lines.append(f"{dip}/{sens}: offset={fit['offset']:+.3f} dbar (n={fit['n']})")
+        flags = ""
+        if used_fallback:
+            flags += " [<2 past min_press, using all]"
+        if dominated:
+            flags += f" [n_eff={fit['n_eff']:.1f}]"
+        result_lines.append(f"{dip}/{sens}: offset={fit['offset']:+.3f} dbar (n={fit['n']}){flags}")
 
         if records is not None:
             records.append({"group": group, "serial": str(serial), "label": label, "dip": dip,
-                             "sensor": sens, "offset": fit["offset"], "n": fit["n"]})
+                             "sensor": sens, "offset": fit["offset"], "n": fit["n"],
+                             "n_eff": fit["n_eff"], "used_fallback": used_fallback,
+                             "dominated_by_one_stop": dominated})
 
     ax.text(1.02, 0.98, "\n".join(result_lines), transform=ax.transAxes,
             fontsize=6.5, family="monospace", va="top", ha="left", zorder=4,

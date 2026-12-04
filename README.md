@@ -61,6 +61,17 @@ see `diagnostics.py` below.
 the pre-deployment dip, `2026_2` for post-recovery). Give one alone for a
 single dip, or both to compare pre vs post.
 
+`temp`/`press` never report nothing just because too few stops pass
+`--min-press`. If fewer than 2 stops clear it, they fall back to pooling
+every stop instead, and say so on the plot/CSV (`used_fallback`) rather than
+silently returning no result. Every pooled offset also reports `n_eff`
+(Kish's effective sample size, `(sum(w))^2 / sum(w^2)` for the `1/std^2`
+weights) alongside the plain stop count `n` - when one stop's weight
+dominates the pool, `n_eff` collapses towards 1 even if `n` is larger, and
+the plot/CSV flags it as dominated by one stop (`dominated_by_one_stop`,
+threshold `N_EFF_FLAG_THRESHOLD` in `temp.py`/`press.py`). A high `n` is not
+by itself evidence of a robust, multi-stop result - check `n_eff` too.
+
 ## Checking instrument programming (before deployment)
 
 `calmoor check` verifies that a MicroCAT or Aquadopp was actually programmed
