@@ -12,7 +12,7 @@ import matplotlib.pyplot as plt
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from calmoor.cal_dates import get_sensor_cal_date
-from calmoor.fits import pooled_offset_with_threshold, fallback_std
+from calmoor.fits import pooled_offset_with_threshold, fallback_std, weighted_linear_fit, coef_significance
 from calmoor.registry import ACC_TABLE, TEMP_GROUPS as GROUPS
 from calmoor.plotting import COLORS as _COLORS, SENSOR_MARKERS as _MARKERS
 from calmoor.extract_stats import extract_mooring_stats
@@ -23,6 +23,11 @@ ACC_CTD_TEMP = ACC_TABLE["ctd_temp"]["value"]
 #: Below this, a pooled fit is flagged as effectively dominated by one stop
 #: (Kish's n_eff, calmoor.fits.effective_n) even though several rows went in.
 N_EFF_FLAG_THRESHOLD = 1.5
+
+#: check_t_dependence needs at least this many stops in a dip to fit offset+slope
+#: and still have a positive dof (n - 2 params) - below this the test is skipped,
+#: not reported with a misleadingly confident answer.
+MIN_POINTS_FOR_T_DEPENDENCE_TEST = 4
 
 _DEMO_MOORING = YAMLS_DIR / "dsG2_1_2026.mooring.yaml"
 
@@ -35,7 +40,8 @@ X_AXIS_LABELS = {
 }
 
 
-def _plot_one_temp_panel(ax, sub, serial, acc_inst, sensor, min_press, x_axis="pressure", records=None):
+def _plot_one_temp_panel(ax, sub, serial, acc_inst, sensor, min_press, x_axis="pressure",
+                          records=None, check_t_dependence=False):
     """Draw one serial's panel: temp_diff_paired vs the chosen x-axis, colored by dip, with
     the pooled offset, threshold lines, and a CORRECT/No verdict.
 
@@ -51,6 +57,15 @@ def _plot_one_temp_panel(ax, sub, serial, acc_inst, sensor, min_press, x_axis="p
                     offset against                                           [ str ]
       records    =  if given, tidy-format rows are appended to it for
                     CSV export                                               [ list or None ]
+      check_t_dependence  =  also fit diff = a + c*ctd_temp and flag a real
+                    slope (coef_significance on c) - off by default, since
+                    this is a model-validity question (is a flat offset even
+                    right for this instrument/group), separate from the
+                    offset-vs-threshold verdict above, and most groups
+                    (MicroCAT, the newer Solo batch) don't need it. Turn on
+                    for groups suspected of real T-dependence (TR1050, the
+                    old Solo 101xxx batch) - see
+                    project_tr1050_vs_solo_t_dependence memory.    [ bool ]
 
     OUTPUT:
       none; draws onto ax and appends to records in place
@@ -64,12 +79,15 @@ def _plot_one_temp_panel(ax, sub, serial, acc_inst, sensor, min_press, x_axis="p
         std = grp["temp_std_paired"].to_numpy(dtype=float)
         press = grp["bl_press"].to_numpy(dtype=float)
         x = grp[x_col].to_numpy(dtype=float)
+        ctd_temp = grp["ctd_temp"].to_numpy(dtype=float) if check_t_dependence else None
         # A missing per-stop std (e.g. a cruise/year where it wasn't computed) falls back to
         # acc_inst rather than dropping the row.
         valid = ~np.isnan(diff)
         if valid.sum() < 2:
             continue
         diff, std, press, x = diff[valid], fallback_std(std[valid], acc_inst), press[valid], x[valid]
+        if check_t_dependence:
+            ctd_temp = ctd_temp[valid]
 
         ax.scatter(x, diff, color=_COLORS[dip], marker=_MARKERS.get(sensor, "o"),
                    alpha=0.7, label=dip)
@@ -85,6 +103,14 @@ def _plot_one_temp_panel(ax, sub, serial, acc_inst, sensor, min_press, x_axis="p
         verdict = "CORRECT" if abs(fit["offset"]) > fit["threshold"] else "No"
         dominated = fit["n_eff"] < N_EFF_FLAG_THRESHOLD
 
+        t_dep = None
+        if check_t_dependence and len(diff) >= MIN_POINTS_FOR_T_DEPENDENCE_TEST:
+            w = 1.0 / std ** 2
+            slope_c, intercept_a, se_c, se_a = weighted_linear_fit(ctd_temp, diff, w)
+            sig = coef_significance(slope_c, se_c, n=len(diff), n_params=2)
+            t_dep = {"slope": slope_c, "se_slope": se_c, "t_crit": sig["t_crit"],
+                     "significant": sig["significant"]}
+
         ax.axhline(fit["offset"], color=_COLORS[dip], linewidth=2)
         ax.axhline(fit["threshold"], color=_COLORS[dip], linewidth=1, linestyle="--")
         ax.axhline(-fit["threshold"], color=_COLORS[dip], linewidth=1, linestyle="--")
@@ -93,6 +119,8 @@ def _plot_one_temp_panel(ax, sub, serial, acc_inst, sensor, min_press, x_axis="p
             flags += " [<2 stops past min_press, using all]"
         if dominated:
             flags += f" [n_eff={fit['n_eff']:.1f}, dominated by 1 stop]"
+        if t_dep is not None and t_dep["significant"]:
+            flags += f" [possible T-dependence: slope={t_dep['slope']:+.5f}/degC, flat offset may not fit]"
         ax.annotate(
             f"{dip}: {fit['offset']:+.4f}  (\u00b1{fit['threshold']:.4f})  [{verdict}]{flags}",
             xy=(1.02, fit["offset"]), xycoords=("axes fraction", "data"),
@@ -100,12 +128,18 @@ def _plot_one_temp_panel(ax, sub, serial, acc_inst, sensor, min_press, x_axis="p
         )
 
         if records is not None:
-            records.append({
+            record = {
                 "group": group, "serial": str(serial), "label": label, "dip": dip,
                 "sensor": sensor, "offset": fit["offset"], "threshold": fit["threshold"],
                 "verdict": verdict, "n": fit["n"], "n_eff": fit["n_eff"],
                 "used_fallback": used_fallback, "dominated_by_one_stop": dominated,
-            })
+            }
+            if t_dep is not None:
+                record.update({
+                    "t_dependence_slope": t_dep["slope"], "t_dependence_se_slope": t_dep["se_slope"],
+                    "t_dependence_detected": t_dep["significant"],
+                })
+            records.append(record)
 
     ax.axhline(0.0, color="k", linewidth=0.8)
     ax.set_xlabel(X_AXIS_LABELS[x_axis])
@@ -120,12 +154,12 @@ def _load_temp_data(group_key, mooring_yaml_path, pre, post, sensor):
     cfg = GROUPS[group_key]
     return extract_mooring_stats(
         mooring_yaml_path, group=cfg["extract_group"], pre=pre, post=post, sensor=sensor,
-        only=["temp_diff_paired", "temp_std_paired", "inst_temp"],
+        only=["temp_diff_paired", "temp_std_paired", "inst_temp", "ctd_temp"],
     )
 
 
 def collect_records(group_key, mooring_yaml_path, pre=None, post=None, sensor="s01",
-                     min_press=800.0):
+                     min_press=800.0, check_t_dependence=False):
     """Tidy rows for every serial in this group on this mooring, for CSV export. Draws into a
     throwaway figure (discarded) using the same panel function as plot_grid()/plot_individual(),
     so the CSV and the figures can't diverge.
@@ -137,6 +171,7 @@ def collect_records(group_key, mooring_yaml_path, pre=None, post=None, sensor="s
       post               =  year folder for the post-dip, or None           [ str or None ]
       sensor             =  which CTD sensor to use                           [ str ]
       min_press          =  only fit stops deeper than this (dbar)              [ float ]
+      check_t_dependence  =  see _plot_one_temp_panel - off by default          [ bool ]
 
     OUTPUT:
       one tidy-format dict per (serial, dip) row     [ list of dict ]
@@ -150,7 +185,8 @@ def collect_records(group_key, mooring_yaml_path, pre=None, post=None, sensor="s
     for serial in df["serial"].unique():
         fig, ax = plt.subplots()
         _plot_one_temp_panel(ax, df[df["serial"] == serial], serial,
-                              acc_entry["value"], sensor, min_press, records=records)
+                              acc_entry["value"], sensor, min_press, records=records,
+                              check_t_dependence=check_t_dependence)
         plt.close(fig)
 
     for r in records:
@@ -169,7 +205,7 @@ def _suptitle_text(cfg, acc_entry, mooring_yaml_path, min_press):
 
 
 def plot_grid(group_key, mooring_yaml_path, pre=None, post=None, sensor="s01",
-              min_press=800.0, x_axis="pressure", show=True):
+              min_press=800.0, x_axis="pressure", show=True, check_t_dependence=False):
     """Grid-of-panels figure, one panel per serial.
 
     INPUT:
@@ -182,6 +218,7 @@ def plot_grid(group_key, mooring_yaml_path, pre=None, post=None, sensor="s01",
       x_axis             =  "pressure" or "inst" - see
                             _plot_one_temp_panel                                [ str ]
       show               =  call plt.show() before returning                     [ bool ]
+      check_t_dependence  =  see _plot_one_temp_panel - off by default           [ bool ]
 
     OUTPUT:
       the figure, or None if no data matched           [ matplotlib.figure.Figure or None ]
@@ -202,7 +239,8 @@ def plot_grid(group_key, mooring_yaml_path, pre=None, post=None, sensor="s01",
 
     for ax, serial in zip(axes, serials):
         _plot_one_temp_panel(ax, df[df["serial"] == serial], serial,
-                              acc_entry["value"], sensor, min_press, x_axis)
+                              acc_entry["value"], sensor, min_press, x_axis,
+                              check_t_dependence=check_t_dependence)
     for ax in axes[n:]:
         ax.set_visible(False)
 
@@ -214,7 +252,8 @@ def plot_grid(group_key, mooring_yaml_path, pre=None, post=None, sensor="s01",
 
 
 def plot_individual(group_key, mooring_yaml_path, out_dir, pre=None, post=None,
-                     sensor="s01", min_press=800.0, x_axis="pressure", show=False):
+                     sensor="s01", min_press=800.0, x_axis="pressure", show=False,
+                     check_t_dependence=False):
     """One standalone figure per serial, saved to out_dir.
 
     INPUT:
@@ -228,6 +267,7 @@ def plot_individual(group_key, mooring_yaml_path, out_dir, pre=None, post=None,
       x_axis             =  "pressure" or "inst" - see
                             _plot_one_temp_panel                                  [ str ]
       show               =  call plt.show() for each figure                        [ bool ]
+      check_t_dependence  =  see _plot_one_temp_panel - off by default             [ bool ]
 
     OUTPUT:
       paths of the saved PNG files, one per serial     [ list of Path ]
@@ -247,7 +287,8 @@ def plot_individual(group_key, mooring_yaml_path, out_dir, pre=None, post=None,
     for serial in df["serial"].unique():
         fig, ax = plt.subplots(figsize=(7, 5))
         _plot_one_temp_panel(ax, df[df["serial"] == serial], serial,
-                              acc_entry["value"], sensor, min_press, x_axis)
+                              acc_entry["value"], sensor, min_press, x_axis,
+                              check_t_dependence=check_t_dependence)
         fig.suptitle(suptitle, y=1.12, fontsize=7)
         fig.tight_layout(rect=[0, 0, 1, 0.88])
         out_path = out_dir / f"{group_key}_temp_{serial}_{mooring_yaml_path.stem}{suffix}.png"

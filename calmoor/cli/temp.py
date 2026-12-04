@@ -21,6 +21,7 @@ Examples:
   calmoor temp yamls/dsG2_1_2026.mooring.yaml --group solo
   calmoor temp yamls/dsG2_1_2026.mooring.yaml --pre 2012_1 --post 2012_2 --min-press 500
   calmoor temp yamls/dsG2_1_2026.mooring.yaml --x-axis inst
+  calmoor temp yamls/dsG2_1_2026.mooring.yaml --group trr --check-t-dependence
         """,
     )
     if subparsers is not None:
@@ -40,6 +41,11 @@ Examples:
                          help="what to plot the offset against: bl_press, or the instrument's "
                               "own temperature reading (default: pressure). Display only - "
                               "never changes the fitted offset/threshold.")
+    parser.add_argument("--check-t-dependence", action="store_true",
+                         help="also test for a real temperature-dependent slope (vs ctd_temp), "
+                              "flagging when a flat offset may not be the right model - off by "
+                              "default; useful for TR1050 and the old Solo 101xxx batch, not "
+                              "needed for MicroCAT or the newer Solo 240xxx batch")
     parser.add_argument("--out-dir", default=None, help="directory to save figures into")
     parser.add_argument("--grid", action="store_true", help="also save the combined grid overview figure")
     parser.add_argument("--show", action="store_true", help="display each figure interactively")
@@ -57,6 +63,7 @@ def run(args):
         saved = _temp.plot_individual(
             group_key, mooring_yaml_path, out_dir, pre=args.pre, post=args.post,
             sensor=args.sensor, min_press=args.min_press, x_axis=args.x_axis, show=args.show,
+            check_t_dependence=args.check_t_dependence,
         )
         print(f"saved {len(saved)} {group_key} individual figures under {out_dir}")
 
@@ -64,6 +71,7 @@ def run(args):
             fig = _temp.plot_grid(
                 group_key, mooring_yaml_path, pre=args.pre, post=args.post,
                 sensor=args.sensor, min_press=args.min_press, x_axis=args.x_axis, show=False,
+                check_t_dependence=args.check_t_dependence,
             )
             if fig is not None:
                 grid_path = out_dir / f"{group_key}_grid{grid_suffix}.png"
